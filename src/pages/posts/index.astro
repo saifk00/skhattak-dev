@@ -7,95 +7,40 @@ const posts = (await getCollection('posts'))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 ---
 <Base title="Posts – Saif Khattak">
-  <main class="posts-page">
+  <main class="listing-page">
     <header class="page-head">
-      <h1>all posts</h1>
+      <h1>Posts</h1>
+      <p class="deck">
+        Long-form writing: reverse engineering, systems programming, graphics,
+        and the occasional detour.
+      </p>
     </header>
-    <ul class="post-list">
-      {posts.map(post => {
+    <ol class="index-list">
+      {posts.map((post, i) => {
         const slug = post.id.includes('/') ? post.id.split('/')[0] : post.id;
         return (
           <li>
-            <a href={`/posts/${slug}/`}>
-              <span class="post-title">{post.data.title}</span>
-              <span class="post-date">
-                {post.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
-              </span>
-            </a>
+            <span class="idx">{String(i + 1).padStart(2, '0')}</span>
+            <div class="item">
+              <a class="item-title" href={`/posts/${slug}/`}>{post.data.title}</a>
+              {post.data.subtitle && <p class="item-subtitle">{post.data.subtitle}</p>}
+              {post.data.tags && post.data.tags.length > 0 && (
+                <p class="item-tags">
+                  {post.data.tags.map(tag => <span class="tag">{tag}</span>)}
+                </p>
+              )}
+            </div>
+            <span class="item-date">
+              {post.data.date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: '2-digit',
+              })}
+            </span>
           </li>
         );
       })}
-    </ul>
+    </ol>
   </main>
 </Base>
 
-<style>
-  .posts-page {
-    max-width: 1060px;
-    margin: 0 auto;
-    padding: 24px 24px 80px;
-    display: grid;
-    gap: 16px;
-  }
-
-  .page-head {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(180deg, rgba(17, 24, 37, 0.9), rgba(12, 18, 29, 0.93));
-    box-shadow: var(--shadow-panel);
-    padding: 20px;
-  }
-
-  .page-head h1 {
-    font-size: clamp(1.6rem, 3.8vw, 2.2rem);
-    margin-bottom: 0;
-  }
-
-  .post-list {
-    list-style: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: linear-gradient(180deg, rgba(13, 19, 31, 0.93), rgba(10, 15, 25, 0.93));
-    box-shadow: var(--shadow-panel);
-  }
-
-  .post-list li {
-    border-bottom: 1px solid var(--border-soft);
-  }
-
-  .post-list li:last-child {
-    border-bottom: 0;
-  }
-
-  .post-list a {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
-    color: var(--text);
-    text-decoration: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
-  }
-
-  .post-list a:hover {
-    color: #f2f7ff;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-
-  .post-title { font-weight: 500; }
-  .post-date {
-    color: var(--text-muted);
-    font-size: 0.76rem;
-    font-family: var(--font-mono);
-    white-space: nowrap;
-    margin-left: 16px;
-  }
-
-  @media (max-width: 720px) {
-    .posts-page {
-      padding: 16px 12px 60px;
-    }
-  }
-</style>

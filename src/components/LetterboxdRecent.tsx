@@ -173,7 +173,7 @@ export default function LetterboxdRecent() {
                 textDecoration: 'none',
                 color: 'var(--text)',
                 background:
-                  'linear-gradient(180deg, rgba(15, 22, 35, 0.95), rgba(11, 17, 29, 0.95))',
+                  'var(--panel)',
                 display: 'block',
               }}
             >
@@ -196,7 +196,7 @@ export default function LetterboxdRecent() {
                     style={{
                       width: '100%',
                       aspectRatio: '2 / 3',
-                      background: '#0f1724',
+                      background: 'var(--rsv)',
                     }}
                   />
                 )}

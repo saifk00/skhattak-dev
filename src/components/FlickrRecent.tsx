@@ -229,7 +229,7 @@ export default function FlickrRecent() {
             borderRadius: '10px',
             overflow: 'hidden',
             background:
-              'linear-gradient(180deg, rgba(15, 22, 35, 0.95), rgba(11, 17, 29, 0.95))',
+              'var(--panel)',
             minWidth: 0,
           }}
         >
@@ -309,7 +309,7 @@ export default function FlickrRecent() {
               overflow: 'hidden',
               marginBottom: '14px',
               background:
-                'linear-gradient(180deg, rgba(15, 22, 35, 0.96), rgba(11, 17, 29, 0.96))',
+                'var(--panel)',
             }}
           >
             <button

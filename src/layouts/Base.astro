@@ -20,14 +20,9 @@ const navItems = [
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content={description} />
+  <meta name="color-scheme" content="light dark" />
   <title>{title}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
 </head>
 <body>
   <div class="site-shell">
@@ -58,94 +53,68 @@ const navItems = [
 
   .site-shell {
     position: relative;
-    padding-bottom: 70px;
+    padding-bottom: 60px;
   }
 
   .site-nav {
     max-width: 1060px;
-    margin: 18px auto 0;
-    padding: 14px 18px;
+    margin: 0 auto;
+    padding: 16px 26px 12px;
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background:
-      linear-gradient(180deg, rgba(14, 20, 33, 0.95), rgba(12, 17, 27, 0.95));
-    box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(4px);
+    align-items: baseline;
+    gap: 16px;
+    border-bottom: 1px solid var(--rule);
   }
 
   .nav-name {
-    font-family: var(--font-mono);
-    font-weight: 600;
-    font-size: 0.95em;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-    color: var(--text);
-    padding: 9px 12px;
-    border-radius: 9px;
-    border: 1px solid transparent;
-    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    font: 600 14px/1.35 var(--mono);
+    letter-spacing: 0.02em;
+    color: var(--accent);
+    border-bottom: 0;
   }
 
   .nav-name::before {
-    content: '::';
-    color: var(--gold);
-    margin-right: 6px;
+    content: '·· ';
+    color: var(--muted);
   }
 
   .nav-name:hover,
   .nav-name.is-active {
-    color: #f6f8ff;
-    text-decoration: none;
-    border-color: color-mix(in srgb, var(--gold) 45%, var(--border));
-    background: color-mix(in srgb, var(--gold) 11%, transparent);
+    border-bottom: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .nav-links {
     display: flex;
-    gap: 10px;
+    gap: 18px;
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 
   .nav-links a {
-    font-family: var(--font-mono);
-    color: var(--text-muted);
-    font-size: 0.78em;
+    font: 500 12px/1.4 var(--mono);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 8px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border-soft);
-    background: color-mix(in srgb, var(--bg) 80%, transparent);
-    transition: all 0.15s ease;
+    color: var(--muted);
+    border-bottom: 1px solid transparent;
+    padding-bottom: 2px;
   }
 
   .nav-links a:hover {
-    color: var(--text);
-    text-decoration: none;
-    border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--fg);
+    border-bottom-color: var(--rule);
   }
 
   .nav-links a.is-active {
-    color: #ecf7ff;
-    border-color: color-mix(in srgb, var(--accent) 66%, var(--border));
-    background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--accent) 23%, transparent),
-        color-mix(in srgb, var(--accent) 12%, transparent)
-      );
+    color: var(--fg);
+    border-bottom-color: var(--accent);
   }
 
-  @media (max-width: 760px) {
+  @media (max-width: 700px) {
     .site-nav {
-      margin: 10px 12px 0;
-      border-radius: var(--radius-md);
-      padding: 12px;
+      padding: 14px 18px 10px;
       flex-direction: column;
       align-items: flex-start;
       gap: 10px;
@@ -154,6 +123,7 @@ const navItems = [
     .nav-links {
       width: 100%;
       justify-content: flex-start;
+      gap: 14px;
     }
   }
 </style>

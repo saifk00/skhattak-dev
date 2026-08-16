@@ -1,0 +1,900 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="mA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--figln)"/></marker>
+<marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--c1)"/></marker>
+<marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--c2)"/></marker>
+<marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--c3)"/></marker>
+</defs></svg>
+<div id="top"></div>
+<div class="spec">
+<b>This document is a speculative reconstruction.</b> It is written in the voice of a datasheet — declarative, no hedging — but the VME has no official documentation and this specification is inferred from black-box reverse engineering plus conventional CGRA/DSP design practice. Fields whose behaviour is not established are marked <b>reserved</b>; write zero. Where the evidence was contradictory this document picks the interpretation most consistent with how DSPs of this class are normally built, and those choices are called out in <em>Design note</em> boxes. For the underlying evidence, per-claim citations and an explicit inventory of what is <em>not</em> known, see the <a href="/posts/psp-vme-programmers-reference/">companion reference manual</a>.
+</div>
+
+<h2 id="s1">1 · Architecture</h2>
+
+<p>The VME is a coarse-grained reconfigurable array attached to the PSP's Media Engine. It has no instruction stream, no program counter and no branches. A <strong>context</strong> — 106 configuration words — defines a fixed dataflow graph; data then streams through that graph until the programmed element count is exhausted.</p>
+
+<figure class="fig" id="f1">
+<div class="figscroll"><svg viewBox="0 0 820 452" role="img" aria-label="VME overall datapath block diagram">
+  <text class="t-hd" x="10" y="16">VME DATAPATH</text>
+
+  <!-- host memory -->
+  <rect class="bx" x="10" y="30" width="92" height="150" rx="5"/>
+  <text class="t-lbl t-mid" x="56" y="98">eDRAM /</text>
+  <text class="t-lbl t-mid" x="56" y="112">main RAM</text>
+  <text class="t-xs t-mid" x="56" y="132">not visible</text>
+  <text class="t-xs t-mid" x="56" y="143">to the PEs</text>
+
+  <!-- DMAC -->
+  <path class="ln3" d="M104,80 H126" marker-end="url(#m3)"/>
+  <path class="ln3" d="M126,140 H104" marker-end="url(#m3)"/>
+  <rect class="bx3" x="128" y="30" width="86" height="150" rx="5"/>
+  <text class="t-ttl t-mid" x="171" y="56">LOCAL</text>
+  <text class="t-ttl t-mid" x="171" y="70">DMAC</text>
+  <text class="t-xs t-mid" x="171" y="90">0x440ff000</text>
+  <text class="t-xs t-mid" x="171" y="112">2-level AGU</text>
+  <text class="t-xs t-mid" x="171" y="124">stride + group</text>
+  <text class="t-xs t-mid" x="171" y="146">context load</text>
+  <text class="t-xs t-mid" x="171" y="158">+ TRIGGER</text>
+
+  <!-- TOP buffers -->
+  <path class="ln2" d="M216,72 H240" marker-end="url(#m2)"/>
+  <rect class="bx2" x="242" y="30" width="104" height="84" rx="5"/>
+  <text class="t-ttl t-mid" x="294" y="48">TOP 0–3</text>
+  <text class="t-xs t-mid" x="294" y="64">0x44020000</text>
+  <text class="t-xs t-mid" x="294" y="78">4 × 8 KB</text>
+  <text class="t-xs t-mid" x="294" y="92">2048 × 24-bit</text>
+  <text class="t-xs t-mid" x="294" y="106">+ mirrors</text>
+
+  <!-- BASE buffers -->
+  <rect class="bx2" x="242" y="126" width="104" height="84" rx="5"/>
+  <text class="t-ttl t-mid" x="294" y="144">BASE 0–3</text>
+  <text class="t-xs t-mid" x="294" y="160">0x44000000</text>
+  <text class="t-xs t-mid" x="294" y="174">4 × 8 KB</text>
+  <text class="t-xs t-mid" x="294" y="188">2048 × 24-bit</text>
+  <text class="t-xs t-mid" x="294" y="202">+ mirrors</text>
+  <path class="ln2" d="M242,168 H216" marker-end="url(#m2)"/>
+
+  <!-- read crossbar -->
+  <path class="ln2" d="M348,72 H372" marker-end="url(#m2)"/>
+  <path class="ln2" d="M348,168 H360 V96 H372" marker-end="url(#m2)"/>
+  <rect class="bx1" x="374" y="30" width="52" height="180" rx="5"/>
+  <text class="t-ttl t-mid" x="400" y="112" transform="rotate(-90 400 112)">READ CROSSBAR</text>
+  <text class="t-xs t-mid" x="400" y="228">AGU_TOP</text>
+
+  <!-- PEs -->
+  <g>
+    <rect class="bx1" x="444" y="30" width="150" height="40" rx="5"/>
+    <text class="t-lbl t-mid" x="519" y="48">PE0</text><text class="t-xs t-mid" x="519" y="62">2 AGU rd · 2 FU · 1 AGU wr</text>
+    <rect class="bx1" x="444" y="76" width="150" height="40" rx="5"/>
+    <text class="t-lbl t-mid" x="519" y="94">PE1</text><text class="t-xs t-mid" x="519" y="108">2 AGU rd · 2 FU · 1 AGU wr</text>
+    <rect class="bx1" x="444" y="122" width="150" height="40" rx="5"/>
+    <text class="t-lbl t-mid" x="519" y="140">PE2</text><text class="t-xs t-mid" x="519" y="154">2 AGU rd · 2 FU · 1 AGU wr</text>
+    <rect class="bx1" x="444" y="168" width="150" height="40" rx="5"/>
+    <text class="t-lbl t-mid" x="519" y="186">PE3</text><text class="t-xs t-mid" x="519" y="200">2 AGU rd · 2 FU · 1 AGU wr</text>
+  </g>
+  <path class="ln1" d="M428,50 H442" marker-end="url(#m1)"/>
+  <path class="ln1" d="M428,96 H442" marker-end="url(#m1)"/>
+  <path class="ln1" d="M428,142 H442" marker-end="url(#m1)"/>
+  <path class="ln1" d="M428,188 H442" marker-end="url(#m1)"/>
+
+  <!-- staging ring -->
+  <path class="ln1" d="M596,50 H614 V218 H436 V50" marker-end="url(#m1)"/>
+  <text class="t-xs" x="440" y="232">STAGING bus — any PE's FU result is an operand for any FU</text>
+
+  <!-- write crossbar -->
+  <path class="ln1" d="M596,96 H640" marker-end="url(#m1)"/>
+  <path class="ln1" d="M596,142 H628 V110 H640" marker-end="url(#m1)"/>
+  <rect class="bx1" x="642" y="30" width="52" height="180" rx="5"/>
+  <text class="t-ttl t-mid" x="668" y="112" transform="rotate(-90 668 112)">WRITE CROSSBAR</text>
+  <text class="t-xs t-mid" x="668" y="228">AGU_WRITE</text>
+
+  <path class="ln2" d="M696,120 H730 V190" marker-end="url(#m2)"/>
+  <path class="ln2" d="M730,196 C730,240 380,236 348,206" marker-end="url(#m2)"/>
+  <text class="t-xs t-end" x="812" y="120">results return to</text>
+  <text class="t-xs t-end" x="812" y="132">any of the 8 buffers</text>
+
+  <!-- config plane -->
+  <rect class="bxg" x="10" y="252" width="800" height="82" rx="6"/>
+  <text class="t-hd" x="22" y="270">CONFIGURATION PLANE — 106 words @ 0x440f8000</text>
+  <g>
+    <rect class="bx1" x="22" y="280" width="120" height="42" rx="4"/>
+    <text class="t-xs t-mid" x="82" y="298">8 × FU descriptor</text><text class="t-xs t-mid" x="82" y="312">0x000–0x01c</text>
+    <rect class="bx1" x="150" y="280" width="120" height="42" rx="4"/>
+    <text class="t-xs t-mid" x="210" y="298">16 × operand a/b</text><text class="t-xs t-mid" x="210" y="312">0x020–0x05c</text>
+    <rect class="bx1" x="278" y="280" width="150" height="42" rx="4"/>
+    <text class="t-xs t-mid" x="353" y="298">enable + interconnect</text><text class="t-xs t-mid" x="353" y="312">0x06c–0x080</text>
+    <rect class="bx3" x="436" y="280" width="230" height="42" rx="4"/>
+    <text class="t-xs t-mid" x="551" y="298">4 × 18-word AGU block</text><text class="t-xs t-mid" x="551" y="312">0x084–0x1a0</text>
+    <rect class="bx1" x="674" y="280" width="124" height="42" rx="4"/>
+    <text class="t-xs t-mid" x="736" y="298">3 × modifier</text><text class="t-xs t-mid" x="736" y="312">0x060–0x068</text>
+  </g>
+  <path class="ln1" d="M400,250 V216" marker-end="url(#m1)"/>
+  <path class="ln1" d="M519,250 V212" marker-end="url(#m1)"/>
+  <path class="ln1" d="M668,250 V216" marker-end="url(#m1)"/>
+  <path class="ln3" d="M171,250 V184" marker-end="url(#m3)"/>
+
+  <!-- control -->
+  <rect class="bxg" x="10" y="348" width="800" height="46" rx="6"/>
+  <text class="t-hd" x="22" y="366">CONTROL</text>
+  <text class="t-xs" x="22" y="382">DMAC ctrl 0x1c loads a context · ctrl 0x018 triggers execution · status bit 0x800 signals completion · datapath window is armed by writing 3 to 0x440ff008</text>
+
+  <text class="t-xs" x="10" y="418">Fixed-function per element: 24-bit two's-complement operands · 64-bit accumulator · saturating output · 6-bit post-shift · optional round</text>
+  <text class="t-xs" x="10" y="432">All buffer addressing is in 32-bit words. Each 24-bit sample occupies one word, sign-extended.</text>
+</svg></div>
+<figcaption>Figure 1 — Overall datapath. The eight ring buffers are the only memory the PEs can address; everything else moves through the local DMAC.</figcaption>
+</figure>
+
+<h3 id="s1-2">1.1 The programming contract</h3>
+
+<p>Yes — that is the whole model:</p>
+
+<pre><code>1.  enable the VME and DMAC clocks
+2.  write the configuration  (context upload, or direct writes to 0x440f8000)
+3.  fill the TOP buffers with input samples   (DMAC, or MMIO stores)
+4.  trigger
+5.  wait for the done bit
+6.  read results out of the BASE buffers      (DMAC, or MMIO loads)</code></pre>
+
+<p>Four qualifications on that model:</p>
+
+<ul>
+<li><strong>TOP-in / BASE-out is a convention, not a constraint.</strong> All eight buffers are symmetric. Any PE's read AGUs can select any buffer, and its write AGU can target any buffer. The convention exists because it keeps source and destination from aliasing; follow it unless you have a reason not to.</li>
+<li><strong>The PEs cannot see host memory.</strong> eDRAM and main RAM are not in the array's address space. Every byte in or out passes through the local DMAC, which is also the block that performs stride/group reordering on the way (§7).</li>
+<li><strong>Execution is explicitly triggered and must be waited on.</strong> Configuring the array does nothing by itself. Steps 4 and 5 are what <code>vmeLibFinish()</code> does.</li>
+<li><strong>Steps 2 and 3 commute</strong>, and step 2 can be a single 32-bit store when only one parameter changes between runs. Retuning a coefficient does not require rebuilding a context.</li>
+</ul>
+
+<h3 id="s1-3">1.2 Memory map</h3>
+<div class="tw"><table>
+<thead><tr><th>Range</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x44000000</code></td><td>BASE ring buffers 0–3, 8 KB each (2048 words), followed by contiguous mirrors</td></tr>
+<tr><td class="n"><code>0x44020000</code></td><td>TOP ring buffers 0–3, same geometry</td></tr>
+<tr><td class="n"><code>0x440f8000</code></td><td>Configuration window — 106 words, index × 4</td></tr>
+<tr><td class="n"><code>0x440ff000</code></td><td>Local DMAC control block</td></tr>
+</tbody>
+</table></div>
+
+<p>Buffer word offsets, as used by the DMAC's scratchpad-offset register: BASE 0–3 at <code>0x0000 / 0x0800 / 0x1000 / 0x1800</code>; TOP 0–3 at <code>0x8000 / 0x8800 / 0x9000 / 0x9800</code>.</p>
+
+<p>All addresses must be accessed through the uncached alias (<code>| 0x40000000</code>). Enable bit 5 of <code>0xBC100050</code> (ME side) before any access; in practice call the two clock-enable helpers rather than touching the register directly.</p>
+
+<div class="note">
+<span class="lbl">Sample format</span>
+<p>24-bit two's complement, sign-extended into a 32-bit word. Natively Q0.23, range [−1, +1), positive maximum <code>0x7fffff</code>. The hardware has no notion of binary point — the Q format is entirely determined by the post-shift <code>k</code> you program (§4.4). Q23 is natural for single-stage work; multi-stage pipelines commonly drop to Q20 for headroom.</p>
+</div>
+
+<h2 id="s2">2 · Routing</h2>
+
+<p>Routing is configured by three interconnect words plus the per-PE MUX selectors in each FU descriptor. They operate at different granularities and it matters which one you are writing.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Word</th><th>Offset</th><th>Register</th><th>Granularity</th><th>Selects</th></tr></thead>
+<tbody>
+<tr><td class="n">28</td><td class="n"><code>0x070</code></td><td class="n">AGU_TOP</td><td class="n">byte per PE</td><td>which two <em>buffers</em> feed each PE's read AGUs</td></tr>
+<tr><td class="n">29</td><td class="n"><code>0x074</code></td><td class="n">AGU_BASE</td><td class="n">nibble per PE</td><td>which <em>PE's</em> source feeds each PE's local MUX</td></tr>
+<tr><td class="n">30</td><td class="n"><code>0x078</code></td><td class="n">AGU_WRITE</td><td class="n">nibble per PE</td><td>which <em>PE's</em> AGU configuration each PE inherits</td></tr>
+<tr><td class="n">32</td><td class="n"><code>0x080</code></td><td class="n">SKEW</td><td class="n">3 bits per PE</td><td>additional pipeline delay on forwarded streams</td></tr>
+</tbody>
+</table></div>
+
+<h3>2.1 AGU_TOP — buffer to PE assignment</h3>
+
+<div class="reg">
+<div class="regname">AGU_TOP <span>· word 28 · offset 0x070</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 4"><b>FR3</b><i>31:28</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>BK3</b><i>27:24</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>FR2</b><i>23:20</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>BK2</b><i>19:16</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>FR1</b><i>15:12</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>BK1</b><i>11:8</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>FR0</b><i>7:4</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>BK0</b><i>3:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+<p class="legend"><i class="li1"></i>front source <i class="li2"></i>back source</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Bits</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">FR<em>n</em></td><td class="n">4</td><td>Buffer index feeding PE<em>n</em>'s front read path. 0–3 = TOP_0…TOP_3, 4–7 = BASE_0…BASE_3, 8–15 reserved.</td></tr>
+<tr><td class="n">BK<em>n</em></td><td class="n">4</td><td>Buffer index feeding PE<em>n</em>'s back read path, same encoding.</td></tr>
+</tbody>
+</table></div>
+
+<h3>2.2 AGU_BASE and AGU_WRITE — inter-PE wiring</h3>
+
+<div class="reg">
+<div class="regname">AGU_BASE / AGU_WRITE <span>· words 29, 30 · offsets 0x074, 0x078</span></div>
+<div class="bf">
+  <div class="f kr" style="grid-column:span 16"><b>reserved</b><i>31:16</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>PE3</b><i>15:12</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>PE2</b><i>11:8</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>PE1</b><i>7:4</i></div>
+  <div class="f k1" style="grid-column:span 4"><b>PE0</b><i>3:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Value</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">PE<em>n</em></td><td class="n">0–3</td><td>Index of the source PE. In AGU_BASE this selects whose read stream is routed into PE<em>n</em>'s local MUX; in AGU_WRITE it selects whose AGU configuration PE<em>n</em> adopts.</td></tr>
+<tr><td class="n">PE<em>n</em></td><td class="n">4–15</td><td>No source. The lane is unrouted and PE<em>n</em> uses only its own configuration.</td></tr>
+</tbody>
+</table></div>
+
+<h4>Standard routing patterns</h4>
+<div class="tw"><table>
+<thead><tr><th>Value</th><th>Effect</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x3210</code></td><td>Identity — each PE uses its own configuration</td><td>Four independent lanes</td></tr>
+<tr><td class="n"><code>0x0000</code></td><td>Every PE adopts PE0</td><td>SIMD-style broadcast: one AGU program, four different operations</td></tr>
+<tr><td class="n"><code>0x1010</code></td><td>PE0,PE2 ← PE0; PE1,PE3 ← PE1</td><td>Two independent pairs — real/imaginary lanes</td></tr>
+<tr><td class="n"><code>0x4440</code></td><td>PE0 configured, PE1–3 unrouted</td><td>Single-lane pipelines with per-PE FU differences only</td></tr>
+</tbody>
+</table></div>
+
+<h3>2.3 SKEW — stream alignment</h3>
+
+<div class="reg">
+<div class="regname">SKEW <span>· word 32 · offset 0x080</span></div>
+<div class="bf">
+  <div class="f kr" style="grid-column:span 4"><b>rsv</b><i>31:28</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>T3</b><i>27:25</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>T2</b><i>24:22</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>T1</b><i>21:19</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>T0</b><i>18:16</i></div>
+  <div class="f kr" style="grid-column:span 4"><b>rsv</b><i>15:12</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>B3</b><i>11:9</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>B2</b><i>8:6</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>B1</b><i>5:3</i></div>
+  <div class="f k3" style="grid-column:span 3"><b>B0</b><i>2:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+<p class="legend"><i class="li3"></i>top-path skew (T) / base-path skew (B), one field per PE</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Delay</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0b000</code></td><td>0 cycles</td></tr>
+<tr><td class="n"><code>0b100</code></td><td>1 cycle</td></tr>
+<tr><td class="n"><code>0b101</code></td><td>2 cycles</td></tr>
+<tr><td class="n"><code>0b110</code></td><td>3 cycles</td></tr>
+<tr><td class="n"><code>0b111</code></td><td>4 cycles</td></tr>
+</tbody>
+</table></div>
+
+<p>SKEW provides small alignment adjustments on forwarded streams. Larger delays are programmed per-AGU in the MODE word's cycle field (§5.1), which is the mechanism used for stage-to-stage pipeline timing.</p>
+
+<div class="note">
+<span class="lbl">Design note — there is no automatic interlock</span>
+<p>The four PEs are independent stream engines started by a common trigger. Nothing stalls a consumer until its producer has data. A multi-stage pipeline is timed by hand: each downstream AGU is given a cycle offset large enough to cover the latency of everything upstream of it. Budget roughly <strong>6 cycles for a first-stage result to become readable</strong>, and add the latency of each subsequent stage. Under-skewing reads stale data silently; over-skewing only wastes cycles.</p>
+</div>
+<h2 id="s3">3 · The Processing Element</h2>
+
+<p>Each of the four PEs is an independent stream engine containing two read address generators, two functional units, one write address generator, and a 64-bit accumulator. A PE processes one element per cycle once its pipeline has filled.</p>
+
+<figure class="fig" id="f2">
+<div class="figscroll"><svg viewBox="0 0 820 236" role="img" aria-label="Processing element internal structure">
+  <text class="t-hd" x="10" y="16">PROCESSING ELEMENT — INTERNAL STRUCTURE</text>
+
+  <rect class="bx2" x="10" y="30" width="86" height="30" rx="4"/>
+  <text class="t-lbl t-mid" x="53" y="49">front src</text>
+  <rect class="bx2" x="10" y="90" width="86" height="30" rx="4"/>
+  <text class="t-lbl t-mid" x="53" y="109">back src</text>
+  <text class="t-xs" x="10" y="76">selected by FU descriptor [31:27] / [26:22]</text>
+
+  <rect class="bx3" x="112" y="30" width="74" height="30" rx="4"/>
+  <text class="t-xs t-mid" x="149" y="49">AGU READ_TOP</text>
+  <rect class="bx3" x="112" y="90" width="74" height="30" rx="4"/>
+  <text class="t-xs t-mid" x="149" y="109">AGU READ_BASE</text>
+  <path class="ln2" d="M98,45 H110" marker-end="url(#m2)"/>
+  <path class="ln2" d="M98,105 H110" marker-end="url(#m2)"/>
+
+  <path class="ln2" d="M188,45 H214" marker-end="url(#m2)"/>
+  <path class="ln2" d="M188,105 H202 V70 H214" marker-end="url(#m2)"/>
+  <path class="bx1" d="M216,34 L238,45 L238,71 L216,82 Z"/>
+  <text class="t-xs t-mid" x="227" y="62">MUX</text>
+
+  <rect class="bx1" x="252" y="34" width="70" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="287" y="50">ALU / MAC</text><text class="t-xs t-mid" x="287" y="63">[21:12]</text>
+  <rect class="bx1" x="332" y="34" width="52" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="358" y="50">SAT</text><text class="t-xs t-mid" x="358" y="63">[11:7]</text>
+  <rect class="bx1" x="394" y="34" width="60" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="424" y="50">SHIFT</text><text class="t-xs t-mid" x="424" y="63">[6],[5:0]</text>
+  <path class="ln1" d="M240,53 H250" marker-end="url(#m1)"/>
+  <path class="ln1" d="M324,53 H330" marker-end="url(#m1)"/>
+  <path class="ln1" d="M386,53 H392" marker-end="url(#m1)"/>
+  <text class="t-xs" x="252" y="28" style="fill:var(--c1t)">PRIMARY FU</text>
+
+  <rect class="bxg" x="252" y="80" width="202" height="22" rx="4"/>
+  <text class="t-xs t-mid" x="353" y="95">64-bit accumulator — persists for the whole stream</text>
+
+  <path class="ln1" d="M456,53 H480 V126 H150 V152 H214" marker-end="url(#m1)"/>
+  <text class="t-xs" x="158" y="121" style="fill:var(--c1t)">STAGING bus — this PE's primary result becomes STAGING_n, visible to every FU in the array</text>
+
+  <path class="bx1" d="M216,140 L238,151 L238,173 L216,184 Z"/>
+  <text class="t-xs t-mid" x="227" y="164">MUX</text>
+  <rect class="bx1" x="252" y="140" width="202" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="353" y="156">SECONDARY FU — ALU / SAT / SHIFT</text>
+  <text class="t-xs t-mid" x="353" y="170">enabled per-PE in ENABLE_FU1 → STAGING_(4+n)</text>
+  <path class="ln1" d="M240,159 H250" marker-end="url(#m1)"/>
+
+  <rect class="bx3" x="472" y="140" width="74" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="509" y="163">AGU WRITE</text>
+  <path class="ln1" d="M456,159 H470" marker-end="url(#m1)"/>
+  <rect class="bx2" x="564" y="140" width="128" height="38" rx="4"/>
+  <text class="t-xs t-mid" x="628" y="163">any of the 8 buffers</text>
+  <path class="ln2" d="M548,159 H562" marker-end="url(#m2)"/>
+
+  <rect class="bxg" x="500" y="26" width="310" height="88" rx="5"/>
+  <text class="t-xs" x="512" y="44">Per element, per cycle:</text>
+  <text class="t-xs" x="512" y="60">  1.  both AGUs emit one address each</text>
+  <text class="t-xs" x="512" y="74">  2.  MUX presents (back, front) to the FU</text>
+  <text class="t-xs" x="512" y="88">  3.  FU computes → saturate → round → shift</text>
+  <text class="t-xs" x="512" y="102">  4.  write AGU emits an address; result is stored</text>
+
+  <text class="t-xs" x="10" y="212">If the secondary FU is disabled the primary result goes straight to the write AGU. If enabled, the primary result reaches the secondary through</text>
+  <text class="t-xs" x="10" y="226">the staging bus and only the secondary's output is written — the standard arrangement for compute-then-condition (MAC then clamp).</text>
+</svg></div>
+<figcaption>Figure 2 — One PE. The staging bus is what makes the four PEs composable: any FU can consume any other FU's result in the same pass.</figcaption>
+</figure>
+
+<h3 id="s3-1">3.1 Where a PE gets its inputs</h3>
+
+<p>Two operands, named <strong>back</strong> and <strong>front</strong>, each selected independently by a 5-bit field in the FU descriptor. Both fields use the same source encoding:</p>
+
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Source</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td class="n">0, 2, 4, 6</td><td class="n">TOP_0 … TOP_3</td><td>ring buffers at <code>0x44020000</code></td></tr>
+<tr><td class="n">8, 10, 12, 14</td><td class="n">BASE_0 … BASE_3</td><td>ring buffers at <code>0x44000000</code></td></tr>
+<tr><td class="n">16 … 19</td><td class="n">STAGING_0 … STAGING_3</td><td>primary FU result of PE0 … PE3</td></tr>
+<tr><td class="n">20 … 23</td><td class="n">STAGING_4 … STAGING_7</td><td>secondary FU result of PE0 … PE3</td></tr>
+<tr><td class="n">odd codes, 24–31</td><td class="n">reserved</td><td>write 0</td></tr>
+</tbody>
+</table></div>
+
+<p>A buffer source is walked by the PE's read AGU (§5). A staging source is a live wire — it carries whatever that FU produced this cycle, with no addressing and no buffering, which is why staging operands need no AGU and cost no memory bandwidth.</p>
+
+<p>Immediates come from the two operand registers <strong>a</strong> and <strong>b</strong>, one pair per FU, addressed as separate configuration words. They appear in operation expressions as literals.</p>
+
+<h3 id="s3-2">3.2 Where a PE writes outputs</h3>
+
+<p>Every PE has exactly one write port, driven by its write AGU. The destination buffer is selected by the write crossbar; the address sequence within it is generated exactly like a read (§5). A PE writes one element per cycle, delayed from its inputs by the pipeline depth plus whatever cycle offset the write AGU is programmed with.</p>
+
+<p>Independently of the write port, a PE's FU results are always published on the staging bus. Producing a value for another PE to consume therefore does not require writing it to memory at all.</p>
+
+<h3 id="s3-3">3.3 How a PE decides what to compute</h3>
+
+<p>Entirely from one 32-bit descriptor word per functional unit. There is no sequencing and no state beyond the accumulator: the same operation is applied to every element of the stream.</p>
+
+<h2 id="s4">4 · FU descriptor</h2>
+
+<div class="reg">
+<div class="regname">FUNCTIONAL_UNIT_PRIMARY / _SECONDARY <span>· words 0–7 · offsets 0x000–0x01c</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 5"><b>FRONT</b><i>31:27</i></div>
+  <div class="f k1" style="grid-column:span 5"><b>BACK</b><i>26:22</i></div>
+  <div class="f k2" style="grid-column:span 10"><b>OPCODE</b><i>21:12</i></div>
+  <div class="f k3" style="grid-column:span 5"><b>SAT</b><i>11:7</i></div>
+  <div class="f k3" style="grid-column:span 1"><b>R</b><i>6</i></div>
+  <div class="f k3" style="grid-column:span 6"><b>K</b><i>5:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+<p class="legend"><i class="li1"></i>operand routing <i class="li2"></i>operation <i class="li3"></i>output conditioning</p>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Bits</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">FRONT</td><td class="n">31:27</td><td>Front operand source. Encoding per §3.1.</td></tr>
+<tr><td class="n">BACK</td><td class="n">26:22</td><td>Back operand source. Same encoding. The back operand is the primary operand — unary operations act on it, and expressions written as <code>x</code> mean <code>back[n]</code>.</td></tr>
+<tr><td class="n">OPCODE</td><td class="n">21:12</td><td>Operation selector, sub-structured below. See §6 for the full map.</td></tr>
+<tr><td class="n">SAT</td><td class="n">11:7</td><td>Saturation width in bits, 0–31. Result is clamped to <code>[−2<sup>SAT−1</sup>, 2<sup>SAT−1</sup>−1]</code>. <code>SAT = 0</code> disables saturation, leaving the native 24-bit range. Common values: 8 for int8, 16 for int16, 24 for full range.</td></tr>
+<tr><td class="n">R</td><td class="n">6</td><td>Round enable. When set, a rounding constant is added before the post-shift. Set this on any multiply feeding a further multiply.</td></tr>
+<tr><td class="n">K</td><td class="n">5:0</td><td>Post-shift, 0–63. Applied as an arithmetic right shift on the result. For a Q<em>f</em> × Q<em>f</em> product, set <code>K = f</code> to restore Q<em>f</em>. A few operations use K as an operand instead; §6 marks them.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s4-1">4.1 OPCODE sub-structure</h3>
+
+<div class="reg">
+<div class="regname">OPCODE field <span>· 10 bits, descriptor [21:12]</span></div>
+<div class="bf">
+  <div class="f kr" style="grid-column:span 10"><b>&nbsp;</b><i>descriptor [31:22]</i></div>
+  <div class="f k2" style="grid-column:span 2"><b>CLS</b><i>21:20</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>OP</b><i>19:16</i></div>
+  <div class="f k1" style="grid-column:span 2"><b>MODE</b><i>15:14</i></div>
+  <div class="f kr" style="grid-column:span 2"><b>rsv</b><i>13:12</i></div>
+  <div class="f kr" style="grid-column:span 12"><b>&nbsp;</b><i>descriptor [11:0]</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Value</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="n" rowspan="4">CLS</td><td class="n">0</td><td>ALU, logic, shift, predicated select</td></tr>
+<tr><td class="n">1</td><td>Running extrema, absolute difference, envelope</td></tr>
+<tr><td class="n">2</td><td>Multiply, MAC, IIR, SAD</td></tr>
+<tr><td class="n">3</td><td>reserved</td></tr>
+<tr><td class="n">OP</td><td class="n">0–15</td><td>Operation within the class. See §6.</td></tr>
+<tr><td class="n" rowspan="4">MODE</td><td class="n">0</td><td><code>back OP front</code> — both streams</td></tr>
+<tr><td class="n">1</td><td><code>back OP b</code> — immediate substituted for the front operand</td></tr>
+<tr><td class="n">2</td><td><code>(−back) OP front</code></td></tr>
+<tr><td class="n">3</td><td><code>(−back) OP b</code></td></tr>
+</tbody>
+</table></div>
+
+<p>MODE is exact for the arithmetic operations. In the logic and passthrough groups (CLS 0 with OP 0, c–f) the four codes select among related but not strictly derived primitives; use the tables in §6 for those.</p>
+
+<div class="note">
+<span class="lbl">Design note — the descriptor packs with no gaps</span>
+<p>Earlier descriptions of this register placed the opcode at [23:12] and the operand selectors at [31:28] and [27:24], leaving bits 23:22 double-claimed and requiring a separate "alternate routing" flag at bit 23 to explain a large block of apparently duplicate opcodes.</p>
+<p>Reading the selectors as <strong>5-bit fields at [31:27] and [26:22]</strong> resolves all of it: the layout becomes 5+5+10+5+1+6 = 32 bits with no reserved space, which is what a real register of this kind looks like; the 24 source codes cover 8 buffers plus 8 staging taps exactly; and every "alternate" opcode collapses into an ordinary opcode with a different back-source code. For example <code>0x00850000</code>, previously catalogued as a distinct <code>−front[n]</code> operation, is simply opcode <code>0x050</code> (<code>back − (front &gt;&gt; b)</code>) with BACK selecting a different, zeroed buffer. Roughly forty catalogued opcodes disappear this way.</p>
+</div>
+
+<h3 id="s4-2">4.2 Operand registers</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Register</th><th>Words</th><th>Offsets</th></tr></thead>
+<tbody>
+<tr><td class="n">PE<em>n</em> primary a / b</td><td class="n">8–15</td><td class="n"><code>0x020</code>–<code>0x03c</code>, interleaved a,b per PE</td></tr>
+<tr><td class="n">PE<em>n</em> secondary a / b</td><td class="n">16–23</td><td class="n"><code>0x040</code>–<code>0x05c</code>, same order</td></tr>
+</tbody>
+</table></div>
+
+<p>Both hold 24-bit values in the same format as buffer samples. Patching one of these between runs is the cheapest way to retune a pipeline — one store, no context reload.</p>
+
+<h3 id="s4-3">4.3 Secondary FU enable</h3>
+
+<div class="reg">
+<div class="regname">ENABLE_FU1 <span>· word 27 · offset 0x06c</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 1"><b>0</b><i>31</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>1</b><i>30</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>2</b><i>29</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>3</b><i>28</i></div>
+  <div class="f kr" style="grid-column:span 28"><b>reserved</b><i>27:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+<p class="legend"><i class="li1"></i>one enable bit per PE — bit 31 = PE0, bit 28 = PE3</p>
+</div>
+
+<p>Set the bit for each PE whose secondary FU participates. With the bit clear, the secondary FU is bypassed and the primary result goes directly to the write AGU. <code>0xf0000000</code> enables all four.</p>
+
+<h3 id="s4-4">4.4 Output conditioning order</h3>
+
+<pre><code>raw result  →  saturate to SAT bits  →  add round constant if R  →  arithmetic shift right by K  →  write</code></pre>
+
+<p>Worked example — a Q20 complex-multiply term with rounding:</p>
+
+<pre><code>FRONT = 10  (BASE_1)      →  0x50000000
+BACK  =  0  (TOP_0)       →  0x00000000
+OPCODE = 0x220            →  0x00220000     CLS 2, OP 2, MODE 0 : (back * front)
+SAT   =  0  (none)        →  0x00000000
+R     =  1                →  0x00000040
+K     = 20                →  0x00000014
+                             ───────────
+                             0x50220054</code></pre>
+
+<h2 id="s5">5 · Address generators</h2>
+
+<p>Three per PE — READ_TOP, READ_BASE and WRITE — each six words, identical layout. The AGU is what turns a flat buffer into an element stream: it sets where the stream starts, how many elements it delivers, how it steps, and how the resulting order is transformed.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Offset within block</th><th>Word</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td class="n">+0</td><td class="n">MODE</td><td>enable, addressing mode, cycle offset, start offset</td></tr>
+<tr><td class="n">+1</td><td class="n">COUNT</td><td>step and element count</td></tr>
+<tr><td class="n">+2, +3</td><td class="n">INNER_0, INNER_1</td><td>segment length and inter-element stride</td></tr>
+<tr><td class="n">+4, +5</td><td class="n">FORMAT_0, FORMAT_1</td><td>order transforms, drain, sync, bit-reversal</td></tr>
+</tbody>
+</table></div>
+
+<p>Block bases: PE0 = word 33 (<code>0x084</code>), PE1 = 51 (<code>0x0cc</code>), PE2 = 69 (<code>0x114</code>), PE3 = 87 (<code>0x15c</code>). Within a block, READ_TOP occupies +0…+5, READ_BASE +6…+11, WRITE +12…+17.</p>
+
+<h3 id="s5-1">5.1 MODE</h3>
+
+<div class="reg">
+<div class="regname">AGU MODE <span>· block +0, +6, +12</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 1"><b>E</b><i>31</i></div>
+  <div class="f k1" style="grid-column:span 7"><b>AMODE</b><i>30:24</i></div>
+  <div class="f k3" style="grid-column:span 8"><b>CYCLE</b><i>23:16</i></div>
+  <div class="f k2" style="grid-column:span 16"><b>OFFSET</b><i>15:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Bits</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">E</td><td class="n">31</td><td>AGU enable. Must be set for the AGU to run.</td></tr>
+<tr><td class="n">AMODE</td><td class="n">30:24</td><td>Addressing mode. <code>0x04</code> = linear stream, the normal setting. <code>0x02</code> = table walk, used for coefficient sources whose stride is driven by INNER_0. Other values reserved.</td></tr>
+<tr><td class="n">CYCLE</td><td class="n">23:16</td><td>Cycle offset, 0–255. Delays this AGU by <em>n</em> cycles relative to the trigger. This is the pipeline-timing control (§2.3).</td></tr>
+<tr><td class="n">OFFSET</td><td class="n">15:0</td><td>Start offset in words within the selected buffer. Wraps, so <code>0x10000 − n</code> gives an effective offset of <code>−n</code> — used to cancel a pipeline drain on the final stage.</td></tr>
+</tbody>
+</table></div>
+
+<p>Convenience values: <code>0x84000000</code> = enabled, linear, no delay, offset 0.</p>
+
+<h3 id="s5-2">5.2 COUNT</h3>
+
+<div class="reg">
+<div class="regname">AGU COUNT <span>· block +1, +7, +13</span></div>
+<div class="bf">
+  <div class="f k3" style="grid-column:span 16"><b>STEP</b><i>31:16</i></div>
+  <div class="f k2" style="grid-column:span 16"><b>COUNT − 1</b><i>15:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">STEP</td><td>Distance in words between consecutive elements. <code>1</code> for a contiguous stream; larger values give a strided read without DMAC involvement.</td></tr>
+<tr><td class="n">COUNT − 1</td><td>Number of elements to deliver, minus one. Program <code>N − 1</code> for N elements.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s5-3">5.3 INNER_0 / INNER_1</h3>
+
+<div class="reg">
+<div class="regname">AGU INNER_0 / INNER_1 <span>· block +2, +3</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 16"><b>CONFIG</b><i>31:16</i></div>
+  <div class="f k2" style="grid-column:span 16"><b>VALUE</b><i>15:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>CONFIG</th><th>VALUE means</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x0001</code></td><td class="n">segment length − 1</td><td>Deliver VALUE+1 elements, then restart the segment. Requires the RING bit in FORMAT_0. This is how a short coefficient vector is replayed against a long data stream.</td></tr>
+<tr><td class="n"><code>0x8c00</code></td><td class="n">extra stride</td><td>Insert VALUE additional words between consecutive elements. Cumulative between INNER_0 and INNER_1.</td></tr>
+<tr><td class="n"><code>0x8500</code></td><td class="n">extra stride</td><td>As above, INNER_1 only.</td></tr>
+<tr><td class="n"><code>0x0000</code></td><td class="n">—</td><td>Disabled.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s5-4">5.4 FORMAT_0</h3>
+
+<div class="reg">
+<div class="regname">AGU FORMAT_0 <span>· block +4</span></div>
+<div class="bf">
+  <div class="f kr" style="grid-column:span 3"><b>rsv</b><i>31:29</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>RV</b><i>28</i></div>
+  <div class="f kr" style="grid-column:span 6"><b>rsv</b><i>27:22</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>RP</b><i>21</i></div>
+  <div class="f kr" style="grid-column:span 3"><b>rsv</b><i>20:18</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>RG</b><i>17</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>R1</b><i>16</i></div>
+  <div class="f k2" style="grid-column:span 16"><b>DRAIN</b><i>15:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Bit</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">RV</td><td class="n">28</td><td>Reverse. Deliver the element range in reverse order.</td></tr>
+<tr><td class="n">RP</td><td class="n">21</td><td>Replicate, with R1 also set. Broadcast the first element of the range across the whole range — fill or clear with one value.</td></tr>
+<tr><td class="n">RG</td><td class="n">17</td><td>Ring. Enable the INNER_0 segment counter (§5.3).</td></tr>
+<tr><td class="n">R1</td><td class="n">16</td><td>Replicate qualifier. Set together with RP.</td></tr>
+<tr><td class="n">DRAIN</td><td class="n">15:0</td><td>Pipeline drain, in words. Prepends this many padding elements so the first real output is valid. <strong>Minimum working value is 0x0a</strong>; the pipeline is about ten stages deep. Values above the minimum are harmless but waste elements. Requires SYNC in FORMAT_1 to take effect.</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s5-5">5.5 FORMAT_1</h3>
+
+<div class="reg">
+<div class="regname">AGU FORMAT_1 <span>· block +5</span></div>
+<div class="bf">
+  <div class="f k1" style="grid-column:span 1"><b>M</b><i>31</i></div>
+  <div class="f kr" style="grid-column:span 1"><b>r</b><i>30</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>BR</b><i>29</i></div>
+  <div class="f kr" style="grid-column:span 2"><b>rsv</b><i>28:27</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>P</b><i>26</i></div>
+  <div class="f kr" style="grid-column:span 4"><b>rsv</b><i>25:22</i></div>
+  <div class="f k1" style="grid-column:span 1"><b>SY</b><i>21</i></div>
+  <div class="f kr" style="grid-column:span 17"><b>reserved</b><i>20:4</i></div>
+  <div class="f k2" style="grid-column:span 4"><b>BRW</b><i>3:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+</div>
+
+<div class="tw"><table>
+<thead><tr><th>Field</th><th>Bit</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n">SY</td><td class="n">21</td><td>Sync / end-of-stream token. Set on the write AGU of any PE that terminates a pipeline stage. Also gates the DRAIN field in FORMAT_0.</td></tr>
+<tr><td class="n">BR</td><td class="n">29</td><td>Bit-reversal enable, with M and P also set (upper half <code>0x8400</code>). Delivers <code>out[n] = in[bitrev(n, BRW)]</code>.</td></tr>
+<tr><td class="n">BRW</td><td class="n">3:0</td><td>Bit-reversal width in bits. For a 2<sup>p</sup>-point transform set BRW = p.</td></tr>
+<tr><td class="n">M, P</td><td class="n">31, 26</td><td>Mode qualifiers for bit-reversal; set both when BR is set.</td></tr>
+</tbody>
+</table></div>
+
+<div class="note">
+<span class="lbl">Design note — the AGU is the interesting half of the machine</span>
+<p>Seventy-two of the 106 configuration words are address generation. That ratio is the design's signature: the arithmetic is a conventional saturating fixed-point ALU/MAC, and essentially all of the cleverness is in delivering operands in the right order at the right time. Reverse, replicate, segment-replay and bit-reversal are all free — they cost no cycles and no memory traffic. A codec kernel that would need explicit permutation passes on a general-purpose core needs none here.</p>
+<p>Bit-reversal in particular is a dedicated FFT feature. Combined with the DMAC's stride/group walker (§7), the array can perform the data movement of a radix-2 stage without any explicit shuffle code.</p>
+</div>
+<h2 id="s6">6 · Operation map</h2>
+
+<p>Values below are the 10-bit OPCODE field. Place one in a descriptor by shifting left 12, or equivalently write the value with three zero nibbles appended — <code>0x220</code> becomes <code>0x00220000</code>. The low hex digit encodes MODE: <code>0</code>, <code>4</code>, <code>8</code>, <code>c</code> for modes 0–3.</p>
+
+<p>Notation: <code>x</code> is the back operand; <code>a</code> and <code>b</code> are the FU's operand registers; <code>k</code> is the descriptor's K field; <code>n</code> is the element index.</p>
+
+<h3 id="s6-1">6.1 Class 0 — ALU, logic, shift, select</h3>
+
+<div class="tw"><table>
+<thead><tr><th>OP</th><th>…0 &nbsp;<span style="font-weight:400">mode 0</span></th><th>…4 &nbsp;<span style="font-weight:400">mode 1</span></th><th>…8 &nbsp;<span style="font-weight:400">mode 2</span></th><th>…c &nbsp;<span style="font-weight:400">mode 3</span></th></tr></thead>
+<tbody>
+<tr><td class="n">0x00</td><td class="n">reserved</td><td class="n"><code>x</code></td><td class="n"><code>back</code></td><td class="n"><code>b</code></td></tr>
+<tr><td class="n">0x01</td><td class="n"><code>(back+front)&gt;&gt;k</code></td><td class="n"><code>x&gt;&gt;k</code></td><td class="n"><code>(front−back)&gt;&gt;k</code></td><td class="n"><code>back&gt;&gt;k</code></td></tr>
+<tr><td class="n">0x02</td><td class="n">≡ 0x010</td><td class="n"><code>(x+b)&gt;&gt;k</code></td><td class="n">≡ 0x018</td><td class="n"><code>(−(back&gt;&gt;k))+b</code></td></tr>
+<tr><td class="n">0x03</td><td class="n"><code>(back+front)+a</code></td><td class="n"><code>(back−front)+a</code></td><td class="n"><code>front+back</code></td><td class="n"><code>front−back</code></td></tr>
+<tr><td class="n">0x04</td><td class="n"><code>back+(front&gt;&gt;b)</code></td><td class="n"><code>(x&gt;&gt;b)+a</code></td><td class="n"><code>(front−back)+b</code></td><td class="n"><code>(−(back&gt;&gt;b))+a</code></td></tr>
+<tr><td class="n">0x05</td><td class="n"><code>back−(front&gt;&gt;b)</code></td><td class="n"><code>(x&gt;&gt;b)−a</code></td><td class="n"><code>((0xFF00&amp;f)+(0xFF00&amp;b))&gt;&gt;8&lt;&lt;k</code></td><td class="n"><code>((0xFF&amp;f)+(0xFF&amp;b))&lt;&lt;k</code></td></tr>
+<tr><td class="n">0x06</td><td class="n"><code>(front&amp;a)?−back:back</code></td><td class="n"><code>(x&amp;a)?x:−x</code></td><td class="n"><code>(front&amp;a)?b:back</code></td><td class="n"><code>((front&amp;a)?back:0)+b</code></td></tr>
+<tr><td class="n">0x07</td><td class="n"><code>(back&lt;&lt;k)+b</code></td><td class="n"><code>(x−b)&lt;&lt;k</code></td><td class="n"><code>min(back,front)</code></td><td class="n"><code>max(b,min(a,back))</code> clamp</td></tr>
+<tr><td class="n">0x08</td><td class="n"><code>back*front</code> if <code>front∈[−2,2]</code></td><td class="n"><code>−back*front</code> if <code>front∈[−2,2]</code></td><td class="n"><code>b</code></td><td class="n"><code>(back&amp;a)?b:0</code></td></tr>
+<tr><td class="n">0x09</td><td class="n"><code>b&lt;&lt;back</code></td><td class="n"><code>b&gt;&gt;back</code></td><td class="n"><code>b&lt;&lt;back</code></td><td class="n"><code>b&gt;&gt;back</code></td></tr>
+<tr><td class="n">0x0a</td><td class="n"><code>back&lt;&lt;front</code></td><td class="n"><code>x&lt;&lt;b</code></td><td class="n"><code>back ROR<sub>64</sub> front</code></td><td class="n"><code>back&gt;&gt;b</code></td></tr>
+<tr><td class="n">0x0b</td><td class="n">≡ 0x0a0</td><td class="n">≡ 0x0a4</td><td class="n"><code>back&gt;&gt;front</code></td><td class="n">≡ 0x0ac</td></tr>
+<tr><td class="n">0x0c</td><td class="n"><code>min(back,front)</code></td><td class="n"><code>x&amp;b</code></td><td class="n"><code>~(front&amp;back)</code></td><td class="n"><code>~(b&amp;back)</code></td></tr>
+<tr><td class="n">0x0d</td><td class="n"><code>back|front</code></td><td class="n"><code>x|b</code></td><td class="n"><code>~(front|back)</code></td><td class="n"><code>(~back)&amp;~b</code></td></tr>
+<tr><td class="n">0x0e</td><td class="n"><code>back^front</code></td><td class="n"><code>x^b</code></td><td class="n"><code>~|front−back|</code></td><td class="n"><code>(~back)^b</code></td></tr>
+<tr><td class="n">0x0f</td><td class="n">reserved</td><td class="n"><code>x != 0</code></td><td class="n">XOR parity of stream</td><td class="n"><code>~back</code></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s6-2">6.2 Class 1 — extrema, absolute difference, envelope</h3>
+
+<p>These carry state across the stream. Mode 0 unless noted.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Opcode</th><th>Operation</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x100</code></td><td>Running maximum — <code>max(out[n−1], in[n])</code></td></tr>
+<tr><td class="n"><code>0x110</code></td><td>Running minimum of the difference — <code>min(min<sub>prev</sub>, back−front)</code></td></tr>
+<tr><td class="n"><code>0x120</code></td><td>Peak clamp / rate limiter — <code>min(in[n], max(in[0..n−1]))</code>, <code>out[0]=in[0]</code></td></tr>
+<tr><td class="n"><code>0x130</code></td><td>Running maximum of the difference — <code>max(min<sub>prev</sub>, back−front)</code></td></tr>
+<tr><td class="n"><code>0x140</code></td><td>Element-wise maximum — <code>max(back, front)</code></td></tr>
+<tr><td class="n"><code>0x150</code></td><td>Pass back</td></tr>
+<tr><td class="n"><code>0x170</code></td><td><code>|back − b|</code></td></tr>
+<tr><td class="n"><code>0x1b0</code></td><td>Constant <code>b</code></td></tr>
+<tr><td class="n"><code>0x1c0</code></td><td><code>|back + front|</code></td></tr>
+<tr><td class="n"><code>0x1e0</code></td><td><code>|back − front| + a</code></td></tr>
+<tr><td class="n"><code>0x1f0</code></td><td><code>|front − back| + b</code></td></tr>
+<tr><td class="n">others</td><td>reserved</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s6-3">6.3 Class 2 — multiply, MAC, IIR, SAD</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Opcode</th><th>Operation</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x200</code></td><td><code>(back*front)&gt;&gt;k</code> — modes give <code>*b</code>, <code>−(*front)</code>, <code>−(*b)</code></td><td>general multiply</td></tr>
+<tr><td class="n"><code>0x210</code></td><td><code>(x[n]*x[n−1])&gt;&gt;k</code>, <code>x[−1]=b</code></td><td>autocorrelation lag-1, squaring</td></tr>
+<tr><td class="n"><code>0x220</code></td><td><code>(back*front)&gt;&gt;k</code></td><td>vector multiply — the workhorse</td></tr>
+<tr><td class="n"><code>0x230</code></td><td><code>−((back*front)&gt;&gt;k)</code></td><td>negated product</td></tr>
+<tr><td class="n"><code>0x240</code></td><td><code>(Σ<sub>n</sub> back[n]·front[n] + b) &gt;&gt; k</code></td><td><strong>inner product / dot product</strong></td></tr>
+<tr><td class="n"><code>0x250</code></td><td><code>out[n] = out[n−1] + (back[n]&gt;&gt;k)</code>, <code>out[−1] = b&gt;&gt;k</code></td><td>running accumulator</td></tr>
+<tr><td class="n"><code>0x260</code></td><td><code>((a·n) + b) &gt;&gt; k</code></td><td>index ramp — generates a linear sequence with no input</td></tr>
+<tr><td class="n"><code>0x270</code></td><td><code>((back*front) + b) &gt;&gt; k</code></td><td>multiply-add with bias</td></tr>
+<tr><td class="n"><code>0x280</code></td><td><code>n&lt;2 ? 0 : ((out[n−1] + front[n−2] + back[n−2])&gt;&gt;k) + a</code></td><td>two-tap IIR / feedback filter</td></tr>
+<tr><td class="n"><code>0x290</code></td><td><code>Σ |back[m] − front[m]| + b</code></td><td><strong>sum of absolute differences</strong> — motion estimation</td></tr>
+<tr><td class="n"><code>0x2a0</code></td><td>≡ <code>0x280</code></td><td></td></tr>
+<tr><td class="n">others</td><td>reserved</td><td></td></tr>
+</tbody>
+</table></div>
+
+<div class="note">
+<span class="lbl">Selecting a multiply</span>
+<p>Use <code>0x220</code> for element-wise vector multiply and <code>0x240</code> when you want the products summed. <code>0x240</code> accumulates for the entire stream and there is no mid-stream reset, so program the element count to exactly one dot product and issue a separate run per vector — or split the work across PEs, one vector each.</p>
+</div>
+
+<h2 id="s7">7 · Local DMAC</h2>
+
+<p>The DMAC moves data between host memory and the ring buffers, loads configuration contexts, clears buffers, and issues the execution trigger. Its address generator has two levels — an outer counter that positions a window by a stride, and an inner counter that reads within it — which is what performs stream reordering without CPU involvement.</p>
+
+<div class="tw"><table>
+<thead><tr><th>Offset</th><th>Register</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x000</code></td><td class="n">STATUS</td><td>bit 9 (<code>0x200</code>) transfer complete · bit 11 (<code>0x800</code>) VME execution complete</td></tr>
+<tr><td class="n"><code>0x004</code></td><td class="n">CONFIG</td><td>bit 4 must be set for the completion-wait helpers to function</td></tr>
+<tr><td class="n"><code>0x008</code></td><td class="n">CTRL</td><td>operation code — writing it starts the operation</td></tr>
+<tr><td class="n"><code>0x010</code></td><td class="n">MEMADDR</td><td>host address, uncached alias</td></tr>
+<tr><td class="n"><code>0x014</code></td><td class="n">DIMS</td><td>outer and inner element counts, each minus one</td></tr>
+<tr><td class="n"><code>0x018</code></td><td class="n">SPADOFF</td><td>scratchpad offset, in words</td></tr>
+<tr><td class="n"><code>0x01c</code></td><td class="n">CLEAR</td><td>clear-mode control</td></tr>
+<tr><td class="n"><code>0x020</code></td><td class="n">STEP</td><td>iteration step, in words</td></tr>
+<tr><td class="n"><code>0x024</code></td><td class="n">GRPSIZE</td><td>group size − 1</td></tr>
+<tr><td class="n"><code>0x028</code></td><td class="n">GRPSTEP</td><td>outer and inner step</td></tr>
+<tr><td class="n"><code>0x02c</code></td><td class="n">FILLVAL</td><td>constant used by fill operations</td></tr>
+<tr><td class="n"><code>0x030</code>–<code>0x038</code></td><td class="n">AGU2</td><td>second address generator, same layout as <code>0x020</code>–<code>0x028</code></td></tr>
+</tbody>
+</table></div>
+
+<div class="reg">
+<div class="regname">DIMS <span>· offset 0x014</span> &nbsp;·&nbsp; GRPSTEP <span>· offset 0x028</span></div>
+<div class="bf">
+  <div class="f k3" style="grid-column:span 16"><b>OUTER</b><i>31:16</i></div>
+  <div class="f k2" style="grid-column:span 16"><b>INNER</b><i>15:0</i></div>
+</div>
+<div class="bfs"><span>bit 31</span><span>bit 0</span></div>
+<p class="legend">DIMS holds counts minus one; GRPSTEP holds steps in words.</p>
+</div>
+
+<h3 id="s7-1">7.1 CTRL operation codes</h3>
+
+<div class="tw"><table>
+<thead><tr><th>Code</th><th>Operation</th></tr></thead>
+<tbody>
+<tr><td class="n"><code>0x018</code></td><td><strong>Trigger</strong> — begin VME execution with the current configuration</td></tr>
+<tr><td class="n"><code>0x01c</code></td><td>Load a configuration context from MEMADDR into the datapath, then execute</td></tr>
+<tr><td class="n"><code>0x003</code></td><td>Arm the configuration window at <code>0x440f8000</code> for direct writes</td></tr>
+<tr><td class="n"><code>0x021</code></td><td>Fill a scratchpad region with FILLVAL</td></tr>
+<tr><td class="n"><code>0x040</code></td><td>Host → scratchpad, linear, 32-bit elements</td></tr>
+<tr><td class="n"><code>0x048</code></td><td>Scratchpad → host, linear, 32-bit</td></tr>
+<tr><td class="n"><code>0x050</code></td><td>Host → scratchpad, grouped / strided</td></tr>
+<tr><td class="n"><code>0x058</code></td><td>Scratchpad → host, grouped / strided</td></tr>
+<tr><td class="n"><code>0x052</code></td><td>Host → scratchpad, 16-bit elements</td></tr>
+<tr><td class="n"><code>0x05a</code></td><td>Scratchpad → host, 16-bit elements</td></tr>
+</tbody>
+</table></div>
+
+<p>Within the transfer family (bit 6 set) the code decomposes as flags: <strong>bit 4</strong> selects grouped addressing, <strong>bit 3</strong> selects direction (0 = into the scratchpad), <strong>bit 1</strong> selects 16-bit elements. All other bits reserved.</p>
+
+<h3 id="s7-2">7.2 Grouped transfer — the reordering engine</h3>
+
+<p>In grouped mode the DMAC walks host memory as: read GRPSIZE+1 consecutive elements, advance by GRPSTEP.OUTER, repeat DIMS.OUTER+1 times. Programmed with a stride equal to half the transform size, this produces exactly the interleave a radix-2 FFT stage requires:</p>
+
+<pre><code>void stageToVme(u32 src, u32 spadWordOff, u16 stride, u16 points) {
+  hw(DMAC+0x010) = useg_mem(src);
+  hw(DMAC+0x018) = spadWordOff;
+  hw(DMAC+0x020) = 0;                              // step
+  hw(DMAC+0x014) = (1 &lt;&lt; 16) | ((points - 1) + stride);
+  hw(DMAC+0x024) = (stride * 2) - 1;               // group size
+  hw(DMAC+0x028) = (stride &lt;&lt; 16) | 1;             // outer step, inner step
+  hw(DMAC+0x008) = 0x50;
+  waitTransferDone();
+}
+/*  stride 8 over 16 points delivers:  0 8 1 9 2 A 3 B 4 C 5 D 6 E 7 F  */</code></pre>
+
+<h2 id="s8">8 · Programming sequences</h2>
+
+<h3 id="s8-1">8.1 Minimal run</h3>
+
+<pre><code>vmeLibEnable();                 // clock the DMAC mux and the VME controller
+vmeLibWipe();                   // known state: identity routing, all FUs passthrough,
+                                // datapath zeroed, buffers cleared, FU pipeline flushed
+
+memToVme((u32)samples, VME_TOP_BUFF0_WOFF, N);      // fill TOP_0
+
+vmeLibStart();                                       // arm the config window (CTRL = 3)
+  vme_pe0(vme_fu(PRIMARY), vme_mux(TOP_1, TOP_0), 0x00220000, k);
+  vme_pe0(agu_top(MODE),    VME_DEF_MODE);
+  vme_pe0(agu_top(COUNT),   VME_DEF_STEP, N - 1);
+  vme_pe0(agu_base(MODE),   VME_DEF_MODE);
+  vme_pe0(agu_base(COUNT),  VME_DEF_STEP, N - 1);
+  vme_pe0(agu_write(MODE),  VME_DEF_MODE, vme_cyc(6));
+  vme_pe0(agu_write(COUNT), VME_DEF_STEP, N - 1);
+vmeLibFinish();                                      // trigger + wait for done
+
+vmeToMem(VME_BASE_BUFF0_WOFF, (u32)results, N);      // read BASE_0
+vmeLibDisable();</code></pre>
+
+<h3 id="s8-2">8.2 Multi-stage pipeline</h3>
+
+<p>Chain PEs through the staging bus, and give each downstream AGU a cycle offset covering the latency above it. Add a drain on every intermediate write and cancel it on the last stage with a negative offset.</p>
+
+<pre><code>const int drain = 0x10;                       // ≥ 0x0a
+const int count = (N + drain) - 1;
+
+// PE0:  t = (x * b) >> k          reads TOP_0
+vme_pe0(vme_fu(PRIMARY), vme_mux(TOP_0), 0x00204000, k);
+vme_pe0(fu_reg(PRIMARY, B), b);
+vme_pe0(agu_write(MODE),     VME_DEF_MODE, vme_cyc(6));
+vme_pe0(agu_write(COUNT),    VME_DEF_STEP, count);
+vme_pe0(agu_write(FORMAT_0), drain);
+vme_pe0(agu_write(FORMAT_1), VME_END_TOKEN);  // SYNC
+
+// PE1:  u = (t * b) >> k          reads PE0's result off the staging bus
+vme_pe1(vme_fu(PRIMARY), vme_mux(BASE_0, STAGING), 0x00204000, k);
+vme_pe1(fu_reg(PRIMARY, B), b);
+vme_pe1(agu_write(MODE),     VME_DEF_MODE, vme_cyc(9));
+vme_pe1(agu_write(COUNT),    VME_DEF_STEP, count);
+vme_pe1(agu_write(FORMAT_0), drain);
+vme_pe1(agu_write(FORMAT_1), VME_END_TOKEN);
+
+// PE2:  y = t + u                 both intermediates, drain cancelled
+vme_pe2(vme_fu(PRIMARY), vme_mux(BASE_1, BASE_0), 0x00010000);
+vme_pe2(agu_write(MODE),  VME_DEF_MODE, vme_cyc(6), 0x10000 - drain);
+vme_pe2(agu_write(COUNT), VME_DEF_STEP, count);</code></pre>
+
+<h3 id="s8-3">8.3 Retuning without a reload</h3>
+
+<pre><code>while (running) {
+  vmeLibStart();
+    vme_pe0(fu_reg(PRIMARY, B), newCoeff0);   // two stores
+    vme_pe1(fu_reg(PRIMARY, B), newCoeff1);
+  vmeLibFinish();                             // trigger + wait
+  readResults();
+}</code></pre>
+
+<h3 id="s8-4">8.4 Four parallel lanes</h3>
+
+<pre><code>vme_set(ENABLE, FU_1, 0xf0000000);   // all secondary FUs on
+vme_icn(AGU_TOP,   0x0000);          // PE1–3 adopt PE0's AGU program
+vme_icn(AGU_WRITE, 0x0000);
+vme_icn(AGU_BASE,  0x4440);          // only PE0's base AGU is configured
+
+// configure PE0's AGUs once, then write four different FU descriptors
+vme_pe0(vme_fu(PRIMARY), vme_mux(TOP_0, BASE_0), op, 8 &lt;&lt; 7);   // saturate to int8
+vme_pe1(vme_fu(PRIMARY), vme_mux(TOP_1, BASE_0), op, 8 &lt;&lt; 7);
+vme_pe2(vme_fu(PRIMARY), vme_mux(TOP_2, BASE_0), op, 8 &lt;&lt; 7);
+vme_pe3(vme_fu(PRIMARY), vme_mux(TOP_3, BASE_0), op, 8 &lt;&lt; 7);
+
+// each PE then clamps its own result through its secondary FU
+vme_pe0(vme_fu(SECONDARY), vme_mux(NONE, STAGING_0), 0x0007c000);
+vme_pe0(fu_reg(SECONDARY, A), 127);   // a = ceiling
+vme_pe0(fu_reg(SECONDARY, B), 0);     // b = floor   → ReLU</code></pre>
+
+<h2 id="s9">9 · Quick reference</h2>
+
+<div class="tw"><table>
+<thead><tr><th>Configuration word</th><th>Index</th><th>Offset</th></tr></thead>
+<tbody>
+<tr><td class="n">FU descriptor, primary, PE0–3</td><td class="n">0–3</td><td class="n"><code>0x000</code>–<code>0x00c</code></td></tr>
+<tr><td class="n">FU descriptor, secondary, PE0–3</td><td class="n">4–7</td><td class="n"><code>0x010</code>–<code>0x01c</code></td></tr>
+<tr><td class="n">Primary operands a,b × 4 PEs</td><td class="n">8–15</td><td class="n"><code>0x020</code>–<code>0x03c</code></td></tr>
+<tr><td class="n">Secondary operands a,b × 4 PEs</td><td class="n">16–23</td><td class="n"><code>0x040</code>–<code>0x05c</code></td></tr>
+<tr><td class="n">Modifiers A/B/C</td><td class="n">24–26</td><td class="n"><code>0x060</code>–<code>0x068</code> · reserved</td></tr>
+<tr><td class="n">ENABLE_FU1</td><td class="n">27</td><td class="n"><code>0x06c</code></td></tr>
+<tr><td class="n">AGU_TOP</td><td class="n">28</td><td class="n"><code>0x070</code></td></tr>
+<tr><td class="n">AGU_BASE</td><td class="n">29</td><td class="n"><code>0x074</code></td></tr>
+<tr><td class="n">AGU_WRITE</td><td class="n">30</td><td class="n"><code>0x078</code></td></tr>
+<tr><td class="n">Pack control</td><td class="n">31</td><td class="n"><code>0x07c</code> · reserved</td></tr>
+<tr><td class="n">SKEW</td><td class="n">32</td><td class="n"><code>0x080</code></td></tr>
+<tr><td class="n">PE0 / PE1 / PE2 / PE3 AGU blocks</td><td class="n">33 / 51 / 69 / 87</td><td class="n"><code>0x084</code> / <code>0x0cc</code> / <code>0x114</code> / <code>0x15c</code></td></tr>
+<tr><td class="n">End marker</td><td class="n">105</td><td class="n"><code>0x1a4</code> · reserved</td></tr>
+</tbody>
+</table></div>
+
+<div class="tw"><table>
+<thead><tr><th>Constant</th><th>Value</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td class="n">VME_DEF_MODE</td><td class="n"><code>0x84000000</code></td><td>AGU enabled, linear, no delay, offset 0</td></tr>
+<tr><td class="n">VME_DEF_STEP</td><td class="n"><code>0x00010000</code></td><td>AGU step of one word</td></tr>
+<tr><td class="n">VME_DEF_MAPPER</td><td class="n"><code>0x00003210</code></td><td>identity interconnect</td></tr>
+<tr><td class="n">VME_END_TOKEN</td><td class="n"><code>0x00200000</code></td><td>FORMAT_1 SYNC bit</td></tr>
+<tr><td class="n">VME_RING_TOKEN</td><td class="n"><code>0x00020000</code></td><td>FORMAT_0 RING bit</td></tr>
+<tr><td class="n">context size</td><td class="n">112 words</td><td>RAM image, 64-byte aligned</td></tr>
+<tr><td class="n">minimum drain</td><td class="n"><code>0x0a</code></td><td>pipeline depth ≈ 10 stages</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="s9-1">9.1 Design rules</h3>
+
+<ol>
+<li>Everything is counted in <strong>32-bit words</strong>, and every count field is programmed as <strong>N − 1</strong>.</li>
+<li>Access all VME addresses through the uncached alias; write back the D-cache before handing any buffer to the DMAC.</li>
+<li>Call the wipe routine before installing a new context — zeroing the configuration does not flush state held in the FU pipeline.</li>
+<li>Every intermediate pipeline stage needs a drain of at least <code>0x0a</code> plus SYNC on its write AGU; the final stage cancels the accumulated padding with a negative start offset.</li>
+<li>Skew increases monotonically down a pipeline. If results look plausible but wrong, this is the first thing to check.</li>
+<li>The accumulator cannot be reset mid-stream. One accumulation per run, or one per PE.</li>
+<li><code>vme_mux(FRONT, BACK)</code> takes front first; opcode expressions are written back-first. <code>NONE</code> and <code>TOP_0</code> encode identically, so "no front operand" selects TOP_0.</li>
+<li>In the clamp operation, <code>a</code> is the ceiling and <code>b</code> is the floor.</li>
+</ol>
+
+<hr>
+<p class="foot">Speculative reconstruction, August 2026. Derived from the reverse-engineering work of mcidclan (m-c/d) and the prior PSP scene record, reorganised into specification form with conventional DSP design assumptions filling the gaps. Not a Sony document; no part of it has been confirmed against the silicon's design intent. Where correctness matters, verify on hardware and consult the <a href="/posts/psp-vme-programmers-reference/">companion reference manual</a> for what the evidence actually supports.</p>

@@ -14,114 +14,38 @@ const projects = (await getCollection('projects'))
 <Base title="Projects - Saif Khattak">
   <main class="listing-page">
     <header class="page-head">
-      <h1>projects</h1>
-      <p class="intro">
+      <h1>Projects</h1>
+      <p class="deck">
         Personal and academic work across systems programming, graphics, emulation,
         signal processing, and astronomy imaging.
       </p>
     </header>
-    <ul class="project-list">
-      {projects.map(project => {
+    <ol class="index-list">
+      {projects.map((project, i) => {
         const slug = project.id.includes('/') ? project.id.split('/')[0] : project.id;
         return (
           <li>
-            <a href={`/projects/${slug}/`}>
-              <span class="item-title">{project.data.title}</span>
-              <span class="item-date">
-                {project.data.date
-                  ? project.data.date.toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'short',
-                    })
-                  : 'project'}
-              </span>
-            </a>
-            {project.data.subtitle && <p class="item-subtitle">{project.data.subtitle}</p>}
+            <span class="idx">{String(i + 1).padStart(2, '0')}</span>
+            <div class="item">
+              <a class="item-title" href={`/projects/${slug}/`}>{project.data.title}</a>
+              {project.data.subtitle && <p class="item-subtitle">{project.data.subtitle}</p>}
+              {project.data.tags && project.data.tags.length > 0 && (
+                <p class="item-tags">
+                  {project.data.tags.map(tag => <span class="tag">{tag}</span>)}
+                </p>
+              )}
+            </div>
+            <span class="item-date">
+              {project.data.date
+                ? project.data.date.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'short',
+                  })
+                : '—'}
+            </span>
           </li>
         );
       })}
-    </ul>
+    </ol>
   </main>
 </Base>
-
-<style>
-  .listing-page {
-    max-width: 1060px;
-    margin: 0 auto;
-    padding: 24px 24px 80px;
-    display: grid;
-    gap: 16px;
-  }
-
-  .page-head {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(180deg, rgba(17, 24, 37, 0.9), rgba(12, 18, 29, 0.93));
-    box-shadow: var(--shadow-panel);
-    padding: 20px;
-  }
-
-  .page-head h1 {
-    font-size: clamp(1.6rem, 3.8vw, 2.2rem);
-    margin-bottom: 8px;
-  }
-
-  .page-head .intro {
-    color: var(--text-muted);
-    max-width: 620px;
-  }
-
-  .project-list {
-    list-style: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: linear-gradient(180deg, rgba(13, 19, 31, 0.93), rgba(10, 15, 25, 0.93));
-    box-shadow: var(--shadow-panel);
-  }
-
-  .project-list li {
-    border-bottom: 1px solid var(--border-soft);
-    padding: 16px 18px;
-  }
-
-  .project-list li:last-child {
-    border-bottom: 0;
-  }
-
-  .project-list a {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    color: var(--text);
-    text-decoration: none;
-    transition: color 0.15s ease;
-  }
-
-  .project-list a:hover {
-    color: #f2f7ff;
-  }
-
-  .project-list .item-title {
-    font-weight: 500;
-  }
-
-  .project-list .item-date {
-    color: var(--text-muted);
-    font-size: 0.76rem;
-    font-family: var(--font-mono);
-    white-space: nowrap;
-  }
-
-  .project-list .item-subtitle {
-    color: var(--text-muted);
-    margin-top: 6px;
-    font-size: 0.95em;
-  }
-
-  @media (max-width: 720px) {
-    .listing-page {
-      padding: 16px 12px 60px;
-    }
-  }
-</style>
