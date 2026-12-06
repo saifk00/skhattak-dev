@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 36 369 366" width="369" height="366" role="img" aria-labelledby="psp-arena-title psp-arena-desc">
+  <title id="psp-arena-title">BirdNET’s first two TFLite operators and their PSP arena buffers</title>
+  <desc id="psp-arena-desc">Input tensor 0 feeds both operators. Tensor 80 supplies axis 1 to REDUCE_MIN. REDUCE_MIN writes t_148, which SUB subtracts from each input sample to produce t_149. In the arena t_148 occupies bytes 0–3, bytes 4–15 are padding, and t_149 occupies bytes 16–576,015.</desc>
+  <defs>
+    <marker id="psp-arena-tip" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8Z" fill="var(--muted)"/></marker>
+    <pattern id="psp-arena-pad" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="var(--panel)"/><path d="m-2 2 4-4m-2 9 7-7m-2 9 4-4" stroke="var(--rule)"/></pattern>
+  </defs>
+  <g font-family="var(--serif)" fill="var(--fg)">
+    <g fill="var(--panel)" stroke="var(--rule)">
+      <rect x="14" y="43" width="152" height="48" rx="4"/>
+      <rect x="219" y="43" width="148" height="48" rx="4"/>
+    </g>
+    <g text-anchor="middle" font-size="15">
+      <text x="90" y="62" font-weight="650">t_0 · input</text>
+      <text x="90" y="81">144,000 samples</text>
+      <text x="293" y="62" font-weight="650">t_80 · axis</text>
+      <text x="293" y="81">constant 1</text>
+    </g>
+    <g fill="none" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#psp-arena-tip)">
+      <path d="M136 91V103H177V117"/>
+      <path d="M293 91V103H251V117"/>
+      <path d="M48 91V217H149"/>
+      <path d="M214 149V198"/>
+      <path d="M214 234V248"/>
+    </g>
+    <g fill="var(--c1f)" stroke="var(--c1)">
+      <rect x="149" y="118" width="130" height="31" rx="4"/>
+      <rect x="150" y="200" width="129" height="34" rx="4"/>
+    </g>
+    <g text-anchor="middle" fill="var(--c1t)" font-family="var(--mono)" font-weight="bold" font-size="16">
+      <text x="214" y="139">REDUCE_MIN</text><text x="214" y="223">SUB</text>
+    </g>
+    <rect x="178" y="158" width="72" height="28" rx="4" stroke="var(--c2)" fill="var(--c2f)"/>
+    <rect x="178" y="249" width="72" height="28" rx="4" stroke="var(--c3)" fill="var(--c3f)"/>
+    <g text-anchor="middle" font-family="var(--mono)" font-weight="bold" font-size="16">
+      <text x="214" y="177" fill="var(--c2t)">t_148</text><text x="214" y="268" fill="var(--c3t)">t_149</text>
+    </g>
+    <text x="15" y="310" font-weight="650" font-size="19">PSP arena</text>
+    <text x="367" y="308" font-size="13" text-anchor="end">Byte offsets · schematic</text>
+    <g stroke="var(--muted)">
+      <rect x="15" y="336" width="68" height="40" fill="var(--c2f)"/>
+      <rect x="83" y="336" width="74" height="40" fill="url(#psp-arena-pad)"/>
+      <rect x="157" y="336" width="169" height="40" fill="var(--c3f)"/>
+      <rect x="326" y="336" width="41" height="40" fill="var(--panel)"/>
+    </g>
+    <g font-family="var(--mono)" font-size="13">
+      <text x="15" y="331">0</text><text x="83" y="331">4</text><text x="157" y="331">16</text><text x="326" y="331" text-anchor="middle">576,016</text>
+    </g>
+    <g text-anchor="middle" font-size="15">
+      <text x="49" y="361" font-family="var(--mono)" font-weight="bold" fill="var(--c2t)">t_148</text>
+      <text x="120" y="361">padding</text>
+      <text x="241" y="361" font-family="var(--mono)" font-weight="bold" fill="var(--c3t)">t_149</text>
+      <text x="347" y="361">…</text>
+    </g>
+    <g text-anchor="middle" font-size="13">
+      <text x="49" y="394">1 float</text><text x="120" y="394">12 bytes</text><text x="241" y="394">144,000 floats</text>
+    </g>
+  </g>
+</svg>

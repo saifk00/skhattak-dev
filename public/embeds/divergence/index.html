@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two squares of ink in moving water</title>
+<style>
+:root { color-scheme: light dark; --paper:#fbfaf7; --foreground:#211f1c; --muted-foreground:#66615c; --viz-series-1:#1c5cab; --viz-series-2:#0f7050; }
+@media (prefers-color-scheme:dark) {
+  :root { --paper:#16171a; --foreground:#eeeae2; --muted-foreground:#b8b3aa; --viz-series-1:#98c4ff; --viz-series-2:#78d3ad; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--foreground); font:1rem/1.45 Georgia,serif; }
+main { max-width:50rem; margin:auto; padding:clamp(1rem,4vw,2rem); }
+h1 { font-weight:500; line-height:1.15; margin:0 0 1.2rem; }
+h2 { font-size:1.15rem; margin:.25rem 0; }
+button { font:inherit; padding:.4rem .9rem; cursor:pointer; }
+input { display:block; width:100%; accent-color:var(--viz-series-1); }
+.tabular-nums { font-variant-numeric:tabular-nums; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+
+#divergence-ink .patches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1em;margin:1em 0 .55em}
+#divergence-ink svg{width:100%;display:block;height:auto;margin:.3em 0}
+#divergence-ink section{text-align:center;min-width:0}
+#divergence-ink .ink{color:var(--viz-series-1)}
+#divergence-ink [data-flow=shear] .ink{color:var(--viz-series-2)}
+#divergence-ink .field{fill:none;stroke:var(--muted-foreground);opacity:.48;stroke-width:1}
+#divergence-ink .key{display:flex;align-items:center;justify-content:center;gap:.5em;color:var(--muted-foreground)}
+#divergence-ink .key span{width:1.6em;border-top:2px dashed currentColor}
+#divergence-ink .transport{display:flex;align-items:center;gap:1em;margin-top:1em}
+#divergence-ink .transport label{flex:1}
+#divergence-ink b{font-weight:500}
+</style></head>
+<body><main><div id="divergence-ink">
+  <h1>Two squares of ink in moving water</h1>
+  <div class="patches">
+    <section data-flow="stretch">
+      <h2>Stretch and squeeze</h2>
+      <div>Velocity (2x, −y) · trace 2 − 1 = 1</div>
+      <svg viewBox="-140 -66 280 132" role="img" aria-label="The ink spreads horizontally and contracts vertically. Its area grows."></svg>
+      <div class="area tabular-nums">Area <b data-area></b> × original</div>
+    </section>
+    <section data-flow="shear">
+      <h2>Shear</h2>
+      <div>Velocity (2y, 0) · trace 0 + 0 = 0</div>
+      <svg viewBox="-140 -66 280 132" role="img" aria-label="The top of the ink moves right and the bottom moves left. Its base and height stay the same."></svg>
+      <div class="area tabular-nums">Area <b data-area></b> × original</div>
+    </section>
+  </div>
+  <div class="key text-small"><span aria-hidden="true"></span> Original square</div>
+  <div class="transport">
+    <button type="button" class="btn btn-primary" data-play>Play</button>
+    <label class="form-label">Time <output class="tabular-nums"></output>
+      <input class="form-range" type="range" min="0" max="0.55" step="0.001" value="0.25" aria-label="Time in seconds">
+    </label>
+  </div>
+  <div class="sr-only" aria-live="polite" data-status></div>
+</div>
+
+<script>
+(()=>{
+ const root=document.getElementById('divergence-ink');
+ const slider=root.querySelector('input'), play=root.querySelector('button'), output=root.querySelector('output');
+ const status=root.querySelector('[data-status]');
+ function draw(parent,tag,attrs) {
+   const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+   for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+   parent.appendChild(el);
+   return el;
+ }
+ const panels=Array.from(root.querySelectorAll('section'), panel=>{
+   const stretch=panel.dataset.flow==='stretch', svg=panel.querySelector('svg');
+   const field=draw(svg,'g',{class:'field'});
+   for(let y=-50;y<=50;y+=25) for(let x=-120;x<=120;x+=30){
+     const dx=stretch?x*.105:-y*.26, dy=stretch?-y*.0525:0;
+     const length=Math.hypot(dx,dy); if(length<1)continue;
+     const cx=x+dx,cy=y+dy,u=dx/length,v=dy/length,h=Math.min(2.7,length*.5);
+     draw(field,'path',{d:'M'+x+' '+y+'L'+cx+' '+cy+'m'+(-h*u-h*.6*v)+' '+(-h*v+h*.6*u)+'L'+cx+' '+cy+'l'+(-h*u+h*.6*v)+' '+(-h*v-h*.6*u)});
+   }
+   const ink=draw(svg,'g',{class:'ink'});
+   draw(ink,'rect',{x:-40,y:-40,width:80,height:80,fill:'currentColor','fill-opacity':'.22',stroke:'currentColor','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+   for(const i of [-20,0,20]) draw(ink,'path',{d:'M'+i+' -40v80 M-40 '+i+'h80',fill:'none',stroke:'currentColor','stroke-opacity':'.62','vector-effect':'non-scaling-stroke'});
+   draw(svg,'rect',{x:-40,y:-40,width:80,height:80,fill:'none',stroke:'var(--foreground)','stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'});
+   return {stretch,ink,value:panel.querySelector('[data-area]')};
+ });
+ const max=Number(slider.max);
+ function show(t){
+   slider.value=t;
+   output.textContent=t.toFixed(2)+' s';
+   for(const {stretch,ink,value} of panels){
+     // SVG y increases downwards; a positive mathematical shear has a negative screen coefficient.
+     const a=stretch?Math.exp(2*t):1,d=stretch?Math.exp(-t):1,c=stretch?0:-2*t;
+     ink.setAttribute('transform','matrix('+[a,0,c,d,0,0].join(' ')+')');
+     value.textContent=(a*d).toFixed(2);
+   }
+ }
+ let frame=0;
+ function stop(){cancelAnimationFrame(frame);frame=0;play.textContent=Number(slider.value)>=max?'Replay':'Play';}
+ function save(){
+   const t=Number(slider.value);
+   status.textContent='At '+t.toFixed(2)+' seconds, the stretching patch has '+Math.exp(t).toFixed(2)+' times its original area. The sheared patch has its original area.';
+ }
+ slider.addEventListener('input',()=>{show(Number(slider.value));stop();});
+ slider.addEventListener('change',save);
+ play.addEventListener('click',()=>{
+   if(frame){stop();save();return;}
+   const initial=Number(slider.value)>=max?0:Number(slider.value);
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches){show(Math.min(max,initial+.1));stop();save();return;}
+   const start=performance.now();play.textContent='Pause';
+   function tick(now){
+     const t=Math.min(max,initial+(now-start)/8000);show(t);
+     if(t<max)frame=requestAnimationFrame(tick);else{stop();save();}
+   }
+   frame=requestAnimationFrame(tick);
+ });
+ show(Number(slider.value));
+})();
+</script>
+</main></body></html>

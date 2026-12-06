@@ -1,0 +1,178 @@
+---
+// Eastern NA kept_indices.txt and the FP32 reference run on XC468176.
+// Each tint summarizes the RMS magnitude of 64 weights, scaled within its row.
+const rows = [
+  { name: 'King Penguin', keep: false, score: '−16.95', bands: '6523323446696364' },
+  { name: 'Northern Cardinal', keep: true, score: '+1.59', bands: '5964735572543576' },
+  { name: 'Wilson’s Bird-of-Paradise', keep: false, score: '−14.47', bands: '5267866733434349' },
+  { name: 'Human vocal', keep: true, score: '−12.00', bands: '6664468457597256' },
+  { name: 'House Sparrow', keep: true, score: '−2.40', bands: '2384923556577266' },
+  { name: 'Toco Toucan', keep: false, score: '−13.55', bands: '6265456363937946' },
+  { name: 'American Robin', keep: true, score: '−5.47', bands: '3832448463537294' },
+];
+const features = '7494584976769772';
+const kept = rows.filter(row => row.keep);
+---
+<classifier-pruning data-step="0" style={`--rows: ${rows.length}; --kept: ${kept.length}; --retained: ${100 * 513 / 6522}%;`}>
+  <figure>
+    <figcaption>Pruning BirdNET’s classifier</figcaption>
+    <p class="intro">Each class has a row of 1,024 weights. Its dot product with the clip’s features, plus a bias, gives one raw score.</p>
+    <div class="equation" aria-label="Classifier dimensions">
+      <b data-shape>6,522 × 1,024</b><span>×</span><b class="feature-ink">1,024</b><span>→</span><b data-output>6,522 scores</b>
+    </div>
+    <div class="diagram">
+      <div class="head"><span>Class</span><span>Weights</span><span>Features</span><span>Score</span></div>
+      <div class="body">
+        <div class="vector-lane" aria-hidden="true">
+          <div class="vector">{Array.from(features, level => <i style={`--level: .${level}`}></i>)}</div>
+        </div>
+        {rows.map((row, i) => (
+          <div class="row" data-keep={String(row.keep)} style={`--index: ${i}; --packed: ${kept.indexOf(row)};`}>
+            <span class="name">{row.name}</span>
+            <div class="weights" aria-hidden="true">
+              {Array.from(row.bands, level => <i style={`--level: .${level}`}></i>)}
+              {!row.keep && <span class="discard">×</span>}
+            </div>
+            <span class="score">{row.score}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div class="storage">
+      <span>Classifier weights <small>· float32</small></span>
+      <strong data-bytes>26.71 MB</strong>
+      <div class="track" aria-hidden="true"><div class="used"><i></i></div></div>
+    </div>
+    <p class="detail" aria-live="polite" aria-atomic="true" data-detail>The full classifier computes all 6,522 scores, including one for Wilson’s Bird-of-Paradise.</p>
+    <div class="controls" role="group" aria-label="Pruning animation playback">
+      <button type="button" data-back disabled>Back</button>
+      <button type="button" data-play>Play</button>
+      <button type="button" data-next>Next</button>
+      <span data-counter>1 / 3</span>
+    </div>
+  </figure>
+</classifier-pruning>
+
+<script>
+  const descriptions = [
+    'The full classifier computes all 6,522 scores, including one for Wilson’s Bird-of-Paradise.',
+    'The eastern North America preset keeps 500 bird species and 13 other sound classes. Each red × marks a row to discard, along with its bias and output.',
+    '6,009 rows drop out. The 513 remaining dot products use the same 1,024 features and give the same scores.',
+  ];
+
+  class ClassifierPruning extends HTMLElement {
+    private step = 0;
+    private timer?: number;
+    private events?: AbortController;
+
+    connectedCallback() {
+      this.events = new AbortController();
+      const { signal } = this.events;
+      this.button('back').addEventListener('click', () => this.move(-1), { signal });
+      this.button('next').addEventListener('click', () => this.move(1), { signal });
+      this.button('play').addEventListener('click', () => this.play(), { signal });
+      this.render();
+    }
+
+    disconnectedCallback() {
+      this.stop();
+      this.events?.abort();
+    }
+
+    private button(name: string) {
+      return this.querySelector<HTMLButtonElement>(`[data-${name}]`)!;
+    }
+
+    private stop() {
+      window.clearInterval(this.timer);
+      this.timer = undefined;
+    }
+
+    private move(delta: number) {
+      this.stop();
+      this.step = Math.max(0, Math.min(2, this.step + delta));
+      this.render();
+    }
+
+    private play() {
+      if (this.timer !== undefined) {
+        this.stop();
+      } else {
+        if (this.step === 2) this.step = 0;
+        this.timer = window.setInterval(() => {
+          this.step++;
+          if (this.step === 2) this.stop();
+          this.render();
+        }, 1900);
+      }
+      this.render();
+    }
+
+    private render() {
+      const pruned = this.step === 2;
+      this.dataset.step = String(this.step);
+      this.querySelector('[data-shape]')!.textContent = pruned ? '513 × 1,024' : '6,522 × 1,024';
+      this.querySelector('[data-output]')!.textContent = pruned ? '513 scores' : '6,522 scores';
+      this.querySelector('[data-bytes]')!.textContent = pruned ? '2.10 MB' : '26.71 MB';
+      this.querySelector('[data-detail]')!.textContent = descriptions[this.step];
+      this.querySelector('[data-counter]')!.textContent = `${this.step + 1} / 3`;
+      this.querySelectorAll('[data-keep="false"]').forEach(row => row.setAttribute('aria-hidden', String(pruned)));
+      this.button('back').disabled = this.step === 0;
+      this.button('next').disabled = pruned;
+      this.button('play').textContent = this.timer !== undefined ? 'Pause' : pruned ? 'Replay' : 'Play';
+    }
+  }
+  if (!customElements.get('classifier-pruning')) customElements.define('classifier-pruning', ClassifierPruning);
+</script>
+
+<style>
+  classifier-pruning { display: block; container-type: inline-size; }
+  figure { margin: 1.5rem 0; padding: clamp(.85rem, 3vw, 1.5rem); border: 1px solid var(--rule); border-radius: 8px; font: 1rem/1.45 var(--serif); font-variant-numeric: tabular-nums; }
+  figcaption { font: 600 1.4rem/1.25 var(--ui); }
+  figure .intro, figure .detail { margin: .6rem 0 1rem; }
+  .equation { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .65rem; margin-bottom: 1rem; font-size: clamp(1rem, 3cqi, 1.4rem); }
+  .equation b { font-weight: 600; color: var(--c1t); }
+  .equation .feature-ink { color: var(--c2t); }
+  .diagram { --columns: minmax(0, 1.45fr) minmax(0, 2.2fr) minmax(3.8rem, .6fr) minmax(3.7rem, .55fr); --row-h: 2.4rem; overflow: hidden; }
+  .head, .row, .vector-lane { display: grid; grid-template-columns: var(--columns); align-items: center; column-gap: .5rem; }
+  .head { padding-bottom: .35rem; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: .9rem; }
+  .head span:nth-child(3), .head span:last-child { text-align: center; }
+  .body { position: relative; height: calc(var(--rows) * var(--row-h)); transition: height .45s ease; }
+  .row { position: absolute; inset: 0 0 auto; height: var(--row-h); transform: translateY(calc(var(--index) * var(--row-h))); transition: transform .5s ease, opacity .4s; --ink: var(--c1t); --tint: var(--c1f); }
+  .name { line-height: 1.1; }
+  .weights, .score, .vector { border: 1px solid var(--ink); background: var(--tint); color: var(--ink); }
+  .weights { position: relative; display: flex; gap: 1px; padding: 2px; height: 1.35rem; }
+  .weights i, .vector i { flex: 1; background: var(--ink); opacity: var(--level); }
+  .score { grid-column: 4; text-align: center; font-size: .95rem; border-radius: 3px; }
+  .vector-lane { position: absolute; inset: 0; pointer-events: none; }
+  .vector { --ink: var(--c2t); --tint: var(--c2f); grid-column: 3; justify-self: center; display: flex; flex-direction: column; padding: 2px; gap: 1px; width: 1rem; height: 6rem; }
+  .discard { display: none; position: absolute; right: 0; top: 50%; transform: translate(0,-50%); border-radius: 50%; background: var(--unk); color: var(--bg); font: bold .85rem/1rem var(--serif); text-align: center; width: 1rem; }
+  [data-step="1"] .row[data-keep="false"], [data-step="2"] .row[data-keep="false"] { --ink: var(--unk); --tint: var(--unk-bg); }
+  [data-step="1"] .row[data-keep="false"] .name, [data-step="2"] .row[data-keep="false"] .name { color: var(--unk); text-decoration: line-through; }
+  [data-step="1"] .row[data-keep="false"] .discard { display: block; }
+  [data-step="2"] .row[data-keep="false"] { transform: translate(75%, calc(var(--index) * var(--row-h) - 1rem)) rotate(5deg); opacity: 0; transition: transform .5s ease-in, opacity .45s ease-in; pointer-events: none; }
+  [data-step="2"] .row[data-keep="true"] { transform: translateY(calc(var(--packed) * var(--row-h))); transition-delay: .38s; }
+  [data-step="2"] .body { height: calc(var(--kept) * var(--row-h)); transition-delay: .38s; }
+  .storage { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem; border-top: 1px solid var(--rule); padding-top: .7rem; }
+  small, [data-counter] { color: var(--muted); font-size: .9rem; }
+  .track { flex-basis: 100%; height: .5rem; background: var(--panel); }
+  .used { height: 100%; width: 100%; background: var(--c1t); transition: width .65s ease; }
+  .used i { display: block; height: 100%; margin-left: var(--retained); }
+  [data-step="1"] .used i { background: repeating-linear-gradient(120deg, var(--unk) 0 3px, var(--unk-bg) 3px 5px); }
+  [data-step="2"] .used { width: var(--retained); transition-delay: .38s; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: .25rem .75rem; cursor: pointer; }
+  button[data-play] { min-width: 5rem; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  @container (max-width: 30rem) {
+    .diagram { --columns: minmax(0, 1.3fr) minmax(0, 1fr) 3.1rem 3.25rem; --row-h: 2.8rem; font-size: .89rem; }
+    .head, .row, .vector-lane { column-gap: .25rem; }
+    .head { font-size: .8rem; }
+    .weights { gap: 0; }
+    .score { font-size: .83rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row, .body, .used, [data-step="2"] .row[data-keep], [data-step="2"] .body, [data-step="2"] .used { transition: none; }
+  }
+</style>

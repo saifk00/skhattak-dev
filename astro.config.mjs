@@ -11,7 +11,12 @@ export default defineConfig({
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],
     shikiConfig: {
-      theme: 'github-dark',
+      // light values are inlined, dark values ride along as --shiki-dark-*
+      // custom properties and are applied by global.css under a media query
+      themes: {
+        light: 'github-light',
+        dark: 'github-dark',
+      },
     },
   },
 });

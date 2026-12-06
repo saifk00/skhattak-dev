@@ -22,7 +22,7 @@ export default function CacheCalculator() {
       borderRadius: '8px',
       padding: '24px',
       margin: '24px 0',
-      fontFamily: '-apple-system, BlinkMacSystemFont, sans-serif',
+      fontFamily: 'var(--serif)',
       color: '#e6edf3',
     }}>
       <div style={{ fontSize: '0.85em', color: '#8b949e', marginBottom: '16px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -52,7 +52,7 @@ export default function CacheCalculator() {
         padding: '16px',
         fontSize: '0.88em',
         lineHeight: '1.6',
-        fontFamily: "'SF Mono', 'Fira Code', monospace",
+        fontFamily: 'var(--mono)',
         color: '#8b949e',
         margin: 0,
         overflow: 'auto',

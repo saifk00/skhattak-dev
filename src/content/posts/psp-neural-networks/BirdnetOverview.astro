@@ -1,0 +1,99 @@
+---
+import { Image } from 'astro:assets';
+import waveform from './model/waveform.svg?url';
+import mel2048 from './model/mel-2048.png';
+import mel1024 from './model/mel-1024.png';
+import cardinals from './model/northern-cardinals.jpg';
+---
+<figure class="overview">
+  <figcaption>How BirdNET hears a cardinal</figcaption>
+  <div class="signal">
+    <div class="label">Recording <small>48 kHz · mono</small></div>
+    <div class="trace">
+      <div class="wave" role="img" aria-label="Waveform of the three-second Northern Cardinal excerpt" style={`--wave: url("${waveform}")`}></div>
+      <div class="axis" aria-hidden="true"><span>0 s</span><span>1 s</span><span>2 s</span><span>3 s</span></div>
+    </div>
+    <div class="label">Mel spectrograms <small>96 bands × 511 frames each</small></div>
+    <div class="spectra">
+      {[{ image: mel2048, size: '2,048' }, { image: mel1024, size: '1,024' }].map(branch =>
+        <div class="strip">
+          <Image src={branch.image} alt={`Mel spectrogram for the ${branch.size}-sample FFT branch`} format="webp" quality={90} />
+          <span>{branch.size}-sample FFT</span>
+        </div>
+      )}
+    </div>
+  </div>
+  <div class="flow" aria-hidden="true"><span>↓</span></div>
+  <div class="inference">
+    <div class="stage">
+      <svg viewBox="0 0 150 72" class="layers" aria-hidden="true">
+        {[0,1,2].map((i) => <g transform={`translate(${7 + 11*i} ${5 + 3*i})`}>
+          <path d="M0 6 45 0 45 44 0 50Z" />
+          <path class="grid" d="m0 20 45 -6 m-45 21 45 -6 M15 4v44 M30 2v44" />
+        </g>)}
+        {[0,1,2,3].map((i) => <path d="M0 4 24 0 24 26 0 30Z" transform={`translate(${84 + i*7} ${23 + i*2})`} />)}
+      </svg>
+      <strong>Convolutional layers</strong><small>Both spectra feed one CNN</small>
+    </div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="stage">
+      <svg viewBox="0 0 150 72" class="matrix" aria-hidden="true">
+        <g fill="var(--c2f)" stroke="var(--c2t)">
+          <rect x="5" y="11" width="55" height="48" rx="2" />
+          <path d="M5 19h55 M5 27h55 M5 35h55 M5 43h55 M5 51h55 M16 11v48 M27 11v48 M38 11v48 M49 11v48" />
+          <path d="m69 31 9 9 m0 -9 -9 9" />
+          <rect x="87" y="11" width="8" height="48" rx="1" />
+          <path d="M103 33h10 M103 38h10"/>
+          <rect x="122" y="11" width="8" height="48" rx="1" />
+        </g>
+      </svg>
+      <strong>Classifier</strong><small>1,024 features → 6,522 scores</small>
+    </div>
+    <span class="arrow" aria-hidden="true">→</span>
+    <div class="stage prediction">
+      <Image src={cardinals} width={280} alt="Two Northern Cardinals perched on a branch" />
+      <strong>Northern Cardinal</strong><small>Top score for this clip · 84%</small>
+    </div>
+  </div>
+  <div class="credits">
+    <span>Audio and derived plots · <a href="https://xeno-canto.org/468176">Giuseppe Speranza</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></span>
+    <span>Photo · <a href="https://www.inaturalist.org/photos/189434971">Laura Keene</a> · CC BY-NC</span>
+  </div>
+</figure>
+
+<style>
+  .overview { container-type: inline-size; margin: 1rem 0 1.5rem; padding: clamp(.85rem, 3vw, 1.5rem); border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); font-family: var(--serif); }
+  figcaption { color: var(--fg); font: 600 1.4rem/1.2 var(--ui); margin-bottom: 1rem; }
+  .signal { display: grid; grid-template-columns: minmax(7rem, 24%) minmax(0, 1fr); align-items: center; gap: .8rem 1rem; }
+  .label, .stage strong { font-size: 1.05rem; font-weight: 600; line-height: 1.25; }
+  small { display: block; font-size: .88rem; color: var(--muted); font-weight: 400; line-height: 1.35; margin-top: .18rem; }
+  .wave { height: 3.3rem; position: relative; background: var(--c1f); border-inline: 1px solid var(--rule); }
+  .wave::before { content: ''; position: absolute; inset: 0; mask: var(--wave) center / 100% 100% no-repeat; background: var(--c1t); }
+  .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .spectra { display: grid; gap: 3px; }
+  .strip { position: relative; }
+  .overview .strip img { display: block; width: 100%; height: 3rem; margin: 0; border: 0; border-radius: 2px; }
+  .strip span { position: absolute; bottom: 3px; left: 4px; background: #14262dee; color: #fff5e1; padding: 0 .35rem; font-size: .76rem; }
+  .flow { position: relative; height: 1.65rem; margin-inline: 15% 37%; color: var(--c3t); }
+  .flow::before { content: ''; position: absolute; inset: 0 0 55% 0; border-right: 1px solid; border-bottom: 1px solid; }
+  .flow span { position: absolute; left: 0; top: 45%; transform: translateX(-50%); line-height: 1; }
+  .inference { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: start; gap: .45rem; border-bottom: 1px solid var(--rule); padding: .55rem 0 .85rem; }
+  .stage { text-align: center; }
+  .stage svg, .overview .stage img { display: block; width: 100%; max-width: 8.6rem; height: 4.7rem; margin: 0 auto .45rem; border: 0; border-radius: 3px; }
+  .overview .stage img { object-fit: cover; object-position: center 33%; }
+  .layers path { fill: var(--c3f); stroke: var(--c3t); }
+  .layers .grid { fill: none; opacity: .45; }
+  .arrow { color: var(--muted); padding-top: 1.25rem; font-size: 1.3rem; }
+  .credits { display: flex; flex-wrap: wrap; gap: .15rem 1rem; padding-top: .5rem; font-size: .78rem; color: var(--muted); }
+  @container (max-width: 32rem) {
+    .signal { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+    .label { margin-top: .3rem; }
+    .label small { display: inline; margin-left: .5rem; }
+    .flow { margin-inline: 2.75rem 50%; }
+    .inference { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+    .stage { display: grid; grid-template-columns: 5.5rem 1fr; column-gap: .8rem; text-align: left; align-items: end; }
+    .stage svg, .overview .stage img { grid-row: span 2; height: 3rem; margin: 0; }
+    .stage small { align-self: start; }
+    .arrow { padding: 0; margin-left: 2.3rem; width: 1rem; transform: rotate(90deg); line-height: 1; }
+  }
+</style>

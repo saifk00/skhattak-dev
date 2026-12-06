@@ -3,7 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Entry from '../../layouts/Entry.astro';
 
 export async function getStaticPaths() {
-  const projects = await getCollection('projects');
+  const projects = await getCollection('projects', ({ data }) => !data.draft);
   return projects.map(project => {
     const slug = project.id.includes('/') ? project.id.split('/')[0] : project.id;
     return {
@@ -14,14 +14,17 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
+const slug = project.id.includes('/') ? project.id.split('/')[0] : project.id;
 const { Content } = await render(project);
 ---
 <Entry
+  slug={slug}
   title={project.data.title}
   subtitle={project.data.subtitle}
   date={project.data.date}
   external={project.data.external}
-  section="Project"
+  backHref="/#projects"
+  backLabel="← Projects"
 >
   <Content />
 </Entry>

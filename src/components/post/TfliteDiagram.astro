@@ -1,0 +1,106 @@
+---
+const operators = [
+  {
+    name: 'REDUCE_MIN',
+    rows: [
+      { field: 'opcode_index', index: 0, target: 'Model.operator_codes[0]', value: 'REDUCE_MIN', kind: 'opcode' },
+      { field: 'inputs[0]', index: 0, target: 'tensors[0]', value: 'FLOAT32 [1, 144000] · audio samples' },
+      { field: 'inputs[1]', index: 80, target: 'tensors[80]', value: 'INT32 [] · reduction axis', buffer: true },
+      { field: 'outputs[0]', index: 148, target: 'tensors[148]', value: 'FLOAT32 [1, 1] · minimum sample' },
+    ],
+  },
+  {
+    name: 'SUB',
+    rows: [
+      { field: 'opcode_index', index: 1, target: 'Model.operator_codes[1]', value: 'SUB', kind: 'opcode' },
+      { field: 'inputs[0]', index: 0, target: 'tensors[0]', value: 'FLOAT32 [1, 144000] · audio samples' },
+      { field: 'inputs[1]', index: 148, target: 'tensors[148]', value: 'FLOAT32 [1, 1] · minimum from operator 0' },
+      { field: 'outputs[0]', index: 149, target: 'tensors[149]', value: 'FLOAT32 [1, 144000] · samples minus the minimum' },
+    ],
+  },
+];
+---
+<figure class="tflite">
+  <figcaption>Inside BirdNET’s .tflite file</figcaption>
+  <div class="header-fields">
+    <span><small>Bytes 0–3</small>Root offset <b>28</b></span>
+    <span><small>Bytes 4–7</small>File identifier <b>TFL3</b></span>
+  </div>
+  <div class="down">↓ <span>root offset points here</span></div>
+  <div class="model">
+    <p class="title">Model <small>· byte 28</small></p>
+    <div class="tables">
+      <span class="opcode">operator_codes <b>[35 entries]</b></span>
+      <span class="buffer">buffers <b>[646 entries]</b></span>
+    </div>
+    <div class="graph">
+      <p class="title">subgraphs[0] <small>· 461 operators, 644 tensors</small></p>
+      <p class="io">Graph input → <b>tensors[0]</b><span>Graph output → <b>tensors[643]</b></span></p>
+      <form class="lookup" aria-label="Operator to inspect">
+        <fieldset>
+          <legend>Follow an operator’s references</legend>
+          {operators.map((op, i) => <label>
+            <input type="radio" name="operator" value={i} checked={i === 0} />
+            {i} · {op.name}
+          </label>)}
+        </fieldset>
+        {operators.map((op, i) => <div class="references" data-op={i}>
+          <div class="column-labels"><span>operators[{i}]</span><span>Referenced entry</span></div>
+          {op.rows.map(row => <div class="edge">
+            <span class="field">{row.field} = <b>{row.index}</b></span>
+            <span class="arrow" aria-hidden="true">→</span>
+            <div class:list={['target', row.kind || 'tensor']}>
+              <strong>{row.target}</strong><small>{row.value}</small>
+              {row.buffer && <div class="payload">
+                <span>buffer = 81 → <strong>Model.buffers[81]</strong></span>
+                <small>01 00 00 00 · little-endian integer 1</small>
+              </div>}
+            </div>
+          </div>)}
+        </div>)}
+      </form>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .tflite { margin: 1.5rem 0; padding: clamp(.7rem, 2vw, 1.3rem); border: 1px solid var(--rule); border-radius: 8px; font-family: var(--serif); font-variant-numeric: tabular-nums; container-type: inline-size; }
+  figcaption { font: 600 1.4rem/1.25 var(--ui); color: var(--fg); margin-bottom: 1rem; }
+  .header-fields, .tables, .io { display: flex; flex-wrap: wrap; gap: .45rem 1rem; }
+  .header-fields > span { border-left: 2px solid var(--figln); padding-left: .6rem; }
+  .header-fields small, .target small { display: block; }
+  small, .column-labels, .down span { font-size: .88rem; }
+  .header-fields small, .title small, .column-labels, .down { color: var(--muted); }
+  .down { padding: .1rem .6rem; }
+  .model, .graph { padding: clamp(.5rem, 2vw, .85rem); border: 1px solid var(--rule); border-radius: 5px; }
+  .model { background: var(--panel); }
+  .graph { margin-top: .75rem; background: var(--bg); }
+  .title { margin: 0; font-weight: 600; }
+  .title small, .tables b { font-weight: normal; }
+  .tables { margin-top: .4rem; gap: .4rem; }
+  .tables span { padding: .1rem .5rem; border-left: 2px solid currentColor; }
+  .opcode { color: var(--c1t); background: var(--c1f); }
+  .buffer, .payload { color: var(--c2t); background: var(--c2f); }
+  .tensor { color: var(--c3t); background: var(--c3f); }
+  .io { margin: .25rem 0 .8rem; display: block; font-size: .92rem; }
+  .io span { display: inline-block; margin-left: 1rem; }
+  fieldset { min-width: 0; border: 0; margin: 0 0 .8rem; padding: 0; }
+  legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
+  label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; padding: .22rem .45rem; border: 1px solid var(--rule); border-radius: 4px; }
+  label:has(:checked) { border-color: var(--link); color: var(--link); }
+  input { accent-color: var(--link); }
+  .lookup:has([value="0"]:checked) [data-op="1"], .lookup:has([value="1"]:checked) [data-op="0"] { display: none; }
+  .edge, .column-labels { display: grid; grid-template-columns: 8.25rem 1.5rem minmax(0, 1fr); align-items: baseline; }
+  .column-labels span:last-child { grid-column: 3; }
+  .edge { margin-top: .35rem; }
+  .arrow { color: var(--muted); }
+  .target { border-left: 2px solid currentColor; padding: .22rem .55rem; line-height: 1.35; }
+  .payload { border-left: 2px solid currentColor; margin: .45rem 0 .1rem .4rem; padding: .2rem .45rem; }
+  .payload strong { display: inline-block; }
+  @container (max-width: 28rem) {
+    .edge, .column-labels { grid-template-columns: 6.3rem 1rem minmax(0, 1fr); font-size: .9rem; }
+    .target { overflow-wrap: anywhere; }
+    .io span { display: block; margin: 0; }
+    .payload { margin-left: 0; }
+  }
+</style>

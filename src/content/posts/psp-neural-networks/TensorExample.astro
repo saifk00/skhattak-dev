@@ -1,0 +1,22 @@
+---
+import Diagram from './model/min-sub-arena.svg';
+---
+
+<figure class="tensor-figure">
+  <figcaption>BirdNET’s first two ops and their PSP arena buffers</figcaption>
+  <Diagram class="tensor-map" />
+</figure>
+<slot />
+
+<style>
+  .tensor-figure {
+    margin: 1.5rem 0 .8rem;
+    padding: clamp(.75rem, 2vw, 1.35rem);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  figcaption { margin-bottom: .75rem; font: 600 1.4rem/1.2 var(--ui); }
+  .tensor-figure :global(.tensor-map) { display: block; width: 100%; max-width: 28rem; height: auto; margin-inline: auto; }
+</style>

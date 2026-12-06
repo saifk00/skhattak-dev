@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+
+interface Props {
+  collection: 'posts' | 'projects';
+}
+const { collection } = Astro.props;
+const entries = (await getCollection(collection, ({ data }) => !data.draft))
+  .sort((a, b) => (b.data.date?.valueOf() ?? 0) - (a.data.date?.valueOf() ?? 0)
+    || a.data.title.localeCompare(b.data.title));
+const formatDate = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+<ul>
+  {entries.map(({ id, data }) => (
+    <li>
+      <a href={`/${collection}/${id.split('/')[0]}/`}>{data.title}</a>
+      {data.date && <time datetime={data.date.toISOString().slice(0, 10)}>{formatDate.format(data.date)}</time>}
+    </li>
+  ))}
+</ul>
+<style>
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--fine-rule); }
+  a { padding: .42rem 0; line-height: 1.35; color: inherit; border: 0; }
+  a:is(:hover, :focus-visible) { color: #ffe4a4; text-decoration: underline; text-underline-offset: .2em; }
+  time { flex: none; font-size: .85rem; color: #d3c6b4; }
+</style>

@@ -1,0 +1,6 @@
+Northern Cardinal (Cardinalis cardinalis), recorded by Giuseppe Speranza, Central Park, 9 April 2019.
+Source: XC468176, https://xeno-canto.org/468176
+Licence: CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/
+northern-cardinal-xc468176.wav is the three-second excerpt used in PSPBird.
+northern-cardinal-mel.png visualizes the two BirdNET filterbank outputs for that excerpt.
+Both the excerpt and the derived image are provided under the same licence.

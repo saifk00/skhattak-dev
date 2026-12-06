@@ -1,0 +1,208 @@
+---
+title: "Baby Steps towards Stencil Solvers on the TPU via Pallas"
+date: 2026-12-05
+tags: ["hpc", "numerical-methods", "python", "jax", "pallas", "tpu"]
+interactive:
+  toc: true
+---
+
+import RedBlackSweep from "./red-black-sweep.svg";
+
+I started reading [The Art of HPC](https://theartofhpc.com/) because I wanted to understand HPCG, an alternative to the popular LINPACK supercomputer benchmark. Before getting to multigrid and conjugate gradients, I figured I should be able to write Gauss–Seidel myself.
+
+Feeling sick of agentic coding™, I forced myself to write the LU solver and the residual-correction Gauss–Seidel pass by hand for the CPU. Then I wrote a slow JAX kernel for the TPU and an optimized Pallas kernel that solved the 2,048-point problem in 183 ms.
+
+## The rod
+
+Take a unit-length rod, hold both ends at temperature one, and apply some heating and cooling. The steady-state problem is
+
+$$
+-u''(x)=f(x)+\alpha u(x),\qquad u(0)=u(1)=1.
+$$
+
+Let $\alpha=0.1$, with a warm spot near $x=0.3$ and a cold spot near $x=0.7$. This is a normalized diffusion/reaction model; the positive reaction term feeds back into the forcing.
+
+![Steady temperature along a unit rod, with its heating and cooling forcing on a separate scale.](./solver-rod-profile.svg)
+
+Replace the second derivative with a central difference, using $h=1/(n+1)$:
+
+$$
+-u_{i-1}+(2-\alpha h^2)u_i-u_{i+1}=h^2 f(x_i).
+$$
+
+For the $n$ interior temperatures, the system $Ax=b$ has the same diagonal entry $d=2-\alpha h^2$ in every row. The two neighboring temperatures enter with coefficient $-1$. For four interior points, the system looks like this:
+
+<div class="rod-system">
+  <span>$\begin{bmatrix}  d & -1 & 0 & 0 \\  -1 & d & -1 & 0 \\  0 & -1 & d & -1 \\  0 & 0 & -1 & d \end{bmatrix} \begin{bmatrix}u_1\\u_2\\u_3\\u_4\end{bmatrix}$</span>
+  <span>$= \begin{bmatrix}h^2 f(x_1)+1\\h^2 f(x_2)\\h^2 f(x_3)\\h^2 f(x_4)+1\end{bmatrix}.$</span>
+</div>
+
+The two $+1$ terms come from the fixed endpoint temperatures. On a longer rod grid, the same three diagonals continue down the matrix.
+
+## A direct solve
+
+First I wrote LU factorization and forward/back substitution. I left out pivoting so I could work through the basic algorithm. Integer arrays truncated my elimination results, and checking against a matrix I had already mutated was not much of a check.
+
+Here’s my first elimination loop. Each row subtracts just enough of the pivot row to zero out its entry in column `c`. We store that multiplier in `L`. By the time the loop finishes, `A` holds the upper factor `U`.
+
+```python
+def lu_factorize(A, M, N):
+  L = np.eye(M)
+  for c in range(0, N-1):
+    pivot_r = A[c][:]
+    pivot = pivot_r[c]
+    for r in range(c+1, M):
+      if A[r][c] == 0:
+        continue
+
+      divfactor = A[r][c] / pivot
+      A[r][:] = A[r][:] - divfactor*pivot_r
+      L[r][c] = divfactor
+  return L, A
+```
+
+Next I tried packing both factors into one array. Dividing each row of `U` by its pivot gives an upper factor $\widehat U$ with ones on the diagonal. The lower factor already has ones there, so we only need its entries below the diagonal.
+
+```python
+Lp = np.tril(L, k=-1) # take only the subdiagonals (diag is 1) for L
+Ap = A / np.diag(A)[:, None] # normalize so the main diag is 1
+return Lp + Ap  # pack into one matrix
+```
+
+Both triangular solves can now use the same loop. Going forward, we subtract the contributions from the rows we’ve already solved. For back substitution, `np.flip` reverses both axes of the packed matrix and the order of the right-hand side, so the same loop visits the unknowns from the other end.
+
+```python
+def solve_L(L, b, flip=False):
+  if flip:
+    L = np.flip(L)
+    b = np.flip(b)
+
+  y = np.zeros_like(b)
+  for r in range(L.shape[0]):
+    y[r] = b[r] - np.dot(y[:r], L[r][:r])
+  return np.flip(y) if flip else y
+```
+
+## An approximate solve
+
+For a temperature estimate $x$, the residual $r=b-Ax$ tells us how far off the heat balance is at each point on the rod. How much should we change each temperature? If we solve $A\delta=r$ exactly, adding $\delta$ to $x$ gives us the solution in one step. Gauss–Seidel uses the lower-triangular part of $A$, including the diagonal, to get a cheaper adjustment.
+
+For this stencil, the entire triangular solve reduces to a recurrence:
+
+```python
+@njit
+def gs_correction(r, invdiag):
+    r[0] *= invdiag
+    for i in range(1, len(r)):
+        r[i] = invdiag * (r[i] + r[i-1])
+    return r
+```
+
+Forward substitution finishes the inner solve. Recompute the residual and repeat.
+
+My triangular dot products mostly multiplied zeros. Removing those, precomputing reciprocal diagonals, and simplifying the stencil brought an early experiment from about 1,700 ms to 300 ms. A handwritten Python sparse matvec made it slower again. Compiling the loop with Numba was the next big win.
+
+## Onto the TPU
+
+Colab has a TPU-v5e runtime, so I tried the naive translation of my CPU loop into JAX. With `lax.scan`, each row passes its correction to the next.
+
+```python
+def step(previous, ri):
+    yi = invdiag * (ri + previous)
+    return yi, yi
+
+_, correction = lax.scan(step, jnp.float32(0), residual)
+```
+
+The naive JAX port was **about 100× slower than the serial Numba solver** on the 128-point rod. Both took 14,816 sweeps. The full solve took **810 ms on the Colab TPU** and **7.83 ms on a local Ryzen 7 9800X3D** (median of nine warmed, single-threaded CPU runs).
+
+An earlier profile of the 100-point rod shows where the TPU spent its time. Of the device time XProf attributed to compiled JAX operations, 54.1% went to `dynamic-slice`, 33% to `while`, and 11.7% to `dynamic-update-slice`. Each row only needed an add and a multiply, but the loop still had to fetch the next entry and write the result back. In a separate unrolling experiment, the full solve took 1.41 s at the default unroll factor, 435 ms at 8, and 400 ms at 16. Unrolling all the way to 128 still took 400 ms. The next row was still waiting for the previous answer.
+
+## Keep it on chip
+
+To be quite honest, I find these high-level DSLs more confusing than reasoning through the instructions the hardware has to execute, especially when I’m new to the machine. With the JAX sweep spending so much time fetching and writing individual elements, I reached for Pallas, a fairly new kernel language in JAX. With Pallas we can specify where the arrays live and when they move.
+
+The plan was to keep a copy of the residual in scalar SRAM for the sequential recurrence and copy the resulting corrections into vector SRAM to update the temperatures. The whole convergence loop fit inside one kernel. I loaded the input from high-bandwidth memory (HBM) at the start and wrote the solution back at the end.
+
+For an early 128-point run, the JAX solver took 810 ms and the Pallas solver about 25 ms. Both took 14,816 sweeps. Both already had their outer loops on the device; this was a change in how the computation was lowered and organized.
+
+![Full solve time for 128 points and 14,816 sweeps on the TPU. JAX took 810 ms and Pallas took about 25 ms.](./jax-pallas-time.svg)
+
+There was a compiler detour too: a one-dimensional `pltpu.roll` failed, while reshaping to two dimensions worked. The CPU interpreter happily ran the failing example. I asked JAX to emit TPU-targeted compiler IR on my laptop. The failing instruction was a rotate on a vector of shape `(128,)`. My [JAX patch](https://github.com/jax-ml/jax/pull/43001) borrowed a trick from the iota lowering: give the vector shape `(1, 128)`, rotate along the row, then cast it back. The saved IR shows two shape casts around the rotate and no explicit copy. I could check that transformation on the CPU host even though it couldn't run the final TPU compiler pass.
+
+## Red and black
+
+**Red-black ordering made the 128-point Pallas solve about 5× faster on the TPU.** The full solve took about 25 ms in natural row order and 5.04 ms in red-black order, even though the sweep count rose from 14,816 to 15,179. In natural order, each row waits for the previous row. But every even point on the rod has only odd neighbors, so we can update all the evens together, then all the odds.
+
+My first **red-black residual-correction kernel** kept that same idea. Starting with $r=b-Ax$, it computed a temperature adjustment $\delta$ at every red point, then used those adjustments to compute the black ones. It added them all to the current temperatures, $x \leftarrow x+\delta$. To start the next sweep, it had to go back over the rod and compute $b-Ax$ again. That extra pass is the sparse matrix-vector product (SpMV) in the timings.
+
+<RedBlackSweep />
+
+For example, black lane 3 uses the corrections that red lanes 2 and 4 just computed: $\delta_3=(r_3+\delta_2+\delta_4)/d$, where $d=2-\alpha h^2$ is the diagonal. A neighbor outside the vector contributes zero.
+
+Updating whole vectors also eliminated the copies between scalar and vector SRAM that the sequential correction needed.
+
+I then increased the problem size, giving the vector unit more work. TPU [vector registers](https://docs.jax.dev/en/latest/pallas/tpu/details.html#array-layouts) have an $8\times128$ FP32 shape, so the arrangement of the values matters as well as their number. Eventually I split the solution and RHS into even and odd arrays and updated the solution directly:
+
+$$
+E_j^{\mathrm{new}}=\frac{b_{e,j}+O_{j-1}+O_j}{d},\qquad
+O_j^{\mathrm{new}}=\frac{b_{o,j}+E_j^{\mathrm{new}}+E_{j+1}^{\mathrm{new}}}{d}.
+$$
+
+Here $d=2-\alpha h^2$. The boundary temperatures are already included in $b$, so missing neighbors contribute zero. In this **direct red-black kernel**, each red point gets its new temperature from its two black neighbors and its entry in $b$. Each black point then uses the two freshly updated reds. That finishes a sweep. We only need the residual when we check convergence.
+
+## More GFLOP/s, later answer
+
+Checking convergence less often gave about a **1.4×** speedup in one experiment. In the final comparison both kernels tested the residual norm every 100,000 sweeps. The residual-correction kernel still needed a fresh residual vector every sweep to compute its next adjustment. Both kernels ran 1.1 million sweeps on the 2,048-point problem.
+
+<div class="tw">
+
+| Implementation | Time | Time per sweep | Throughput (GFLOP/s) |
+| --- | ---: | ---: | ---: |
+| Red-black residual correction + SpMV | 308.04 ms | 280.0 ns | 65.8 |
+| Direct red-black | **183.28 ms** | **166.6 ns** | **36.9** |
+
+</div>
+
+The work estimates are about $9n$ versus $3n$ FLOPs per sweep, excluding the infrequent checks. I tested the first version while measuring how well the larger problem used the TPU. It had the more impressive throughput because it did three times as much arithmetic per sweep! Removing that work made the solver **1.68× faster**, while decreasing its GFLOP/s.
+
+A figure I like better here is **grid points updated per second**. Each solve did the same 2.253 billion point updates. The old loop managed **7.31 billion updates/s** and the direct loop **12.29 billion**. Both the stopwatch and that count reward removing the extra matrix-vector product.
+
+Checking in large chunks can add extra sweeps after convergence. I compared both elapsed time and an independently computed residual.
+
+For the same 2,048-point problem, I also timed my CPU solver on Colab's AMD EPYC 7B13 VM, which reported 12 cores. I warmed Numba first so compilation was excluded:
+
+```python
+_ = gauss_seidel_cpu(b[:16].copy(), float(diag), tol=1e-1)
+t0 = time.perf_counter()
+x_cpu, k_cpu = gauss_seidel_cpu(b, float(diag), tol=1e-5)
+elapsed_cpu = time.perf_counter() - t0
+```
+
+<div class="tw">
+
+| Solver | Time | Sweeps | Checked relative residual |
+| --- | ---: | ---: | ---: |
+| Serial Numba CPU | 9,931.90 ms | 904,725 | $1.00\times10^{-5}$ |
+| Red-black Numba CPU | 212.58 ms | 1,100,000 | $9.59\times10^{-6}$ |
+| Direct red-black TPU | **183.28 ms** | 1,100,000 | $9.59\times10^{-6}$ |
+
+</div>
+
+The TPU was **54.2× faster than my original serial CPU solver**. How much of that was the TPU? I split the CPU arrays into even and odd halves too, used FP32 unit-stride loops with Numba fast math, and checked convergence every 100,000 sweeps. That single-threaded version took **212.58 ms**. Both red-black solvers did 1.1 million sweeps, and the TPU was **1.16× faster** in this run.
+
+A fresh Colab v5e run with JAX 0.11.2 clocked the direct kernel at **183.28 ms** again and the correction kernel at **307.98 ms**. The red-black CPU time moved to **204.64 ms**, putting the TPU advantage at **1.12×** on the rerun. Recomputing the relative residual in FP64 gave $9.59\times10^{-6}$ for both direct solvers and $8.89\times10^{-6}$ for the TPU correction solver.
+
+## The finish line
+
+How close was this to the hardware's limit? XProf's cost fields were empty for my custom call, so I counted operations myself. Google reports [197 TFLOP/s for v5e](https://docs.cloud.google.com/tpu/docs/v5e) for BF16 matrix multiplication. This stencil runs on the FP32 vector unit. The closest number I could find was a [Top-K paper’s estimate](https://arxiv.org/html/2506.04165v3#A1) of about 6 trillion vector operations per second, based on integer microbenchmarks. I had to profile the FP32 unit myself.
+
+On one Colab v5e-1, my Pallas loop reached **5.625 TFLOP/s** doing FP32 multiply–adds on 16 independent tiles. That sets the horizontal line in the plot. The 2,048-point solve reads its input from HBM once and writes its output once. To see what happens inside a sweep, I estimated the traffic between vector registers and on-chip vector memory (VMEM). In the earlier 128-point correction kernel, we can count six FP32 reads and three writes per point, or 36 bytes for about 11 FLOPs. That puts the kernel at **0.306 FLOP/byte** on the horizontal axis. Its 5.04 ms runtime gives **4.24 GFLOP/s** on the vertical axis.
+
+![Estimated VMEM roofline for the early correction kernel. The compute reference is 5.625 TFLOP/s from our FP32 benchmark. The ideal two-read, one-write slope is 18.4 TB/s. The modeled 128-point kernel sits at 0.306 FLOP per byte and 4.24 GFLOP/s.](./solver-roofline.svg)
+
+At 2,048 points, the direct solver sustained **36.9 GFLOP/s**, or **0.66%** of the measured vector reference. Fractions this small also turn up in other sparse solvers. From the November 2026 [HPCG results](https://new.top500.org/lists/hpcg/list/2026/11/) and [TOP500 peaks](https://top500.org/lists/top500/2026/11/), El Capitan achieves about **0.62%** of peak and Frontier **0.68%**.
+
+At this point I had run out of Colab credits, and resolved to return to a more complex problem on the next refresh.
+
+{/* Author notes: Reported timings come from SOLVER_JOURNAL.md. Later n=2048 results are separate from the early n=128 comparison. Direct GFLOP/s is derived using 3n FLOPs/sweep, not a hardware counter. */}

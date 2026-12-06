@@ -1,0 +1,63 @@
+.skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 20; padding: .4rem .9rem; background: #f3e9d5; color: #201923; }
+.skip-link:focus { top: .5rem; }
+
+.track-art { position: relative; display: block; overflow: hidden; width: 100%; aspect-ratio: 3 / 2; background: #19161e; }
+.track-art img, .track-art .art-glyph { display: block; height: 100%; width: 100%; object-fit: cover; }
+.track-art .art-glyph { padding: .8rem; }
+
+/* The artwork and masthead frame a quieter surface for long-form reading. */
+.lagoon :is(.post, .entry) {
+  --inset: clamp(1.15rem, 3vw, 2.8rem);
+  --paper: #f1eadb;
+  --ink: #292329;
+  --reading-rule: #b8a588;
+  padding: 0 var(--inset) 2.5rem; color: var(--ink); background: var(--paper);
+}
+.lagoon :is(.post-hero, .entry-hero) {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 0; margin-inline: calc(-1 * var(--inset)); border-bottom: 1px solid var(--gold);
+  color: var(--parchment); background: #211b25;
+}
+:is(.post-hero, .entry-hero) .cover-art {
+  position: absolute; inset: 0 0 0 auto; z-index: -1; width: 55%; height: 100%;
+  mask-image: linear-gradient(90deg, transparent, #0009 45%, black);
+}
+.cover-art img { object-position: 60% 45%; }
+.lagoon .post-heading { padding: 1.5rem var(--inset) 1rem; }
+.lagoon :is(.post-hero, .entry-hero) h1 {
+  width: 82%; margin: .75rem 0 0;
+  font: var(--display-weight) clamp(2.15rem, 4.3vw, 3.85rem)/1.07 var(--serif);
+  overflow-wrap: anywhere;
+  color: #fff3dc; text-shadow: 0 2px 8px #100c16;
+}
+.back-to-posts, .lagoon :is(.post-hero, .entry-hero) .meta {
+  font: .9rem/1.4 var(--serif); letter-spacing: .035em;
+}
+.back-to-posts { display: inline-flex; align-items: center; padding-block: .2rem; color: var(--gold); border: 0; }
+.back-to-posts:hover { color: #ffdf9b; text-decoration: underline; }
+.lagoon :is(.post-hero, .entry-hero) .deck { margin: 0; padding: 0 var(--inset) 1rem; color: #f3e7d6; font-style: italic; text-shadow: 0 1px 4px #17121a; }
+.lagoon :is(.post-hero, .entry-hero) .meta {
+  display: flex; flex-wrap: wrap; gap: .15rem 1rem; margin: 0;
+  padding: .6rem var(--inset); border-top: 1px solid var(--fine-rule);
+  color: #dbccb7; background: #18151d;
+}
+.lagoon :is(.post-hero, .entry-hero) .meta a { color: var(--gold); }
+.lagoon :is(.post-body, .entry-body) :is(h2, h3, h4, h5, h6) {
+  font-family: var(--serif); font-weight: var(--display-weight);
+}
+.lagoon :is(.post-body, .entry-body) > h2 { border-top: 1px solid var(--reading-rule); }
+.lagoon .post-toc {
+  --fg: var(--parchment); --muted: #cfbfa5;
+  padding: .85rem; border: 1px solid var(--fine-rule); background: #1d1922;
+}
+.lagoon .post-toc .toc-title { color: var(--parchment); font: var(--display-weight) 1.4rem/1.2 var(--serif); }
+.lagoon .post-toc .toc-collapse-toggle { color: #e1ceb1; background: transparent; border: 1px solid var(--fine-rule); }
+.lagoon .post-toc a:is(:hover, .is-active) { color: #ffe1a8; background: #382f33; box-shadow: inset 2px 0 var(--gold); }
+@media (prefers-color-scheme: dark) {
+  .lagoon :is(.post, .entry) { --paper: #242127; --ink: #eee5d6; --reading-rule: #615444; }
+}
+@media (max-width: 520px) {
+  .lagoon :is(.post-hero, .entry-hero) h1 { width: 100%; }
+  .lagoon :is(.post-shell, .entry-wrap) { padding: 1rem .55rem 3rem; }
+  .lagoon :is(.post, .entry) { --inset: 1rem; }
+}

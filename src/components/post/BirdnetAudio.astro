@@ -1,0 +1,24 @@
+---
+interface Props { clip: 'first-run' | 'northern-cardinal' }
+const firstRun = Astro.props.clip === 'first-run';
+const src = `/media/psp-bird/${firstRun ? 'first-int8-run' : 'northern-cardinal-xc468176'}.wav`;
+const caption = firstRun ? 'Audio from the first working int8 run' : 'Northern Cardinal song, Central Park';
+---
+<figure class="recording">
+  <figcaption>{caption} <small>· 3 seconds</small></figcaption>
+  <audio controls preload="metadata" src={src} aria-label={caption}></audio>
+  <div class="credit">
+    {firstRun
+      ? <a href="https://github.com/saifk00/psp-ml/blob/52e8a44/examples/birdnet/cardinal_3s.wav">Original benchmark fixture</a>
+      : <span>Excerpt from a recording by Giuseppe Speranza · <a href="https://xeno-canto.org/468176">XC468176</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></span>}
+    <a href={src} download>Download WAV</a>
+  </div>
+</figure>
+
+<style>
+  .recording { margin: 1.5rem 0; border-left: 3px solid var(--c2); padding: .4rem .85rem; }
+  figcaption { color: var(--fg); font: 600 1.05rem/1.4 var(--ui); }
+  small, .credit { color: var(--muted); font-size: .9rem; font-weight: normal; }
+  audio { display: block; width: min(100%, 32rem); margin: .55rem 0; color-scheme: light dark; }
+  .credit { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+</style>

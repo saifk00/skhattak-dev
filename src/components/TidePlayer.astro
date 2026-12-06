@@ -1,0 +1,45 @@
+<div class="tide-player">
+  <button type="button" aria-label="Play Mercury Tide" aria-pressed="false">
+    <i aria-hidden="true"></i>
+    <span><strong>Mercury Tide</strong><small>Play ambience</small></span>
+  </button>
+  <audio loop preload="none" src="/lagoon/mercury-tide.mp3"></audio>
+</div>
+
+<style>
+  .tide-player button { display: flex; align-items: center; gap: .75rem; padding: .25rem .1rem; color: #efdec1; background: transparent; border: 0; cursor: pointer; text-align: start; }
+  .tide-player button:hover { color: #fff1c7; }
+  i { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border: 1px solid #bc9e68; transform: rotate(45deg); }
+  i::before { content: ''; width: .62rem; height: .75rem; background: currentColor; clip-path: polygon(12% 0, 100% 50%, 12% 100%); transform: rotate(-45deg); }
+  [aria-pressed='true'] i::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
+  strong, small { display: block; }
+  strong { font: 400 1.25rem/1.1 var(--serif); letter-spacing: .04em; }
+  small { margin-top: .25rem; font: .8rem/1.2 var(--serif); color: #cfc1b3; }
+  @media (max-width: 650px) {
+    i { width: 1.35rem; height: 1.35rem; }
+    .tide-player button { margin-inline-start: .2rem; }
+    .tide-player span { display: flex; align-items: baseline; gap: .5rem; }
+  }
+</style>
+<script>
+  for (const player of document.querySelectorAll<HTMLElement>('.tide-player')) {
+    const audio = player.querySelector('audio')!;
+    const button = player.querySelector('button')!;
+    const label = button.querySelector('small')!;
+    audio.volume = .45;
+    button.addEventListener('click', async () => {
+      if (!audio.paused) { audio.pause(); return; }
+      try { await audio.play(); }
+      catch { label.textContent = 'Retry playback'; }
+    });
+    const sync = () => {
+      const playing = !audio.paused;
+      label.textContent = playing ? 'Pause ambience' : 'Play ambience';
+      button.setAttribute('aria-pressed', String(playing));
+      button.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' Mercury Tide');
+    };
+    audio.addEventListener('play', sync);
+    audio.addEventListener('pause', sync);
+    window.addEventListener('pagehide', () => audio.pause());
+  }
+</script>

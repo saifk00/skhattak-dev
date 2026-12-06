@@ -19,6 +19,5 @@ tags: ["games", "hypertext", "history"]
   (who coined the term hypertext) had a vision echoed by the research team hidden away in the cave of Kentucky Route Zero. A vision vast in scope and often described in flowery language about
   freedom, individuality, and the future and potential of computing, Nelson claims that modern Hypertext is nothing but a simulacrum of paper, and a corruption of his original vision.
   The project never came to fruition, though the organization still exists and a 'working deliverable' was released in 2014. The key idea, whose essence continues on in the modern web,
-  was that of a user journeying through a universe of text made up of references to other elements of said universe. So in the spirit of that vision, here are some links to stuff that I
-  find interesting.
+  was that of a user journeying through a universe of text made up of references to other elements of said universe.
 </p>

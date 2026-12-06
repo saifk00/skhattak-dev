@@ -1,0 +1,48 @@
+---
+import { getCollection } from 'astro:content';
+import PostArt from './PostArt.astro';
+
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+
+const projects = (await getCollection('projects', ({ data }) => !data.draft))
+  .sort((a, b) => {
+    const aDate = a.data.date?.valueOf() ?? 0;
+    const bDate = b.data.date?.valueOf() ?? 0;
+    if (aDate !== bDate) return bDate - aDate;
+    return a.data.title.localeCompare(b.data.title);
+  });
+
+const formatDate = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+---
+<ul class:list={['post-tracks', 'project-tracks', { 'is-compact': compact }]}>
+  {projects.map(project => {
+    const slug = project.id.includes('/') ? project.id.split('/')[0] : project.id;
+    return (
+      <li>
+        <a href={`/projects/${slug}/`}>
+          <PostArt slug={slug} />
+          <span class="track-copy">
+            <span class="track-meta">
+              {project.data.date && (
+                <time datetime={project.data.date.toISOString().slice(0, 10)}>
+                  {formatDate.format(project.data.date)}
+                </time>
+              )}
+              {project.data.tags?.[0] && <span>{project.data.tags[0]}</span>}
+              {project.data.external && <span>{project.data.external.label}</span>}
+            </span>
+            <span class="track-title">{project.data.title}</span>
+          </span>
+          <span class="track-arrow" aria-hidden="true"></span>
+        </a>
+      </li>
+    );
+  })}
+</ul>

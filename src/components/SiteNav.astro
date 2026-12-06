@@ -1,0 +1,13 @@
+---
+const path = Astro.url.pathname;
+const links = [
+  { label: 'Journal', href: '/#journal', section: '/posts/' },
+  { label: 'Projects', href: '/#projects', section: '/projects/' },
+  { label: 'About', href: '/#about', section: undefined },
+];
+---
+<nav class="site-nav" aria-label="Main">
+  {links.map(({ label, href, section }) => (
+    <a href={href} aria-current={section && path.startsWith(section) ? 'location' : undefined}>{label}</a>
+  ))}
+</nav>

@@ -1,0 +1,222 @@
+---
+import { alignment, capacity, frames, opCount, tensors } from './arenaPlan';
+
+const ops = Array.from({ length: opCount }, (_, i) => i);
+const position = (op: number) => `${100 * op / (opCount - 1)}%`;
+const ticks = Array.from({ length: capacity / alignment + 1 }, (_, i) => i * alignment);
+---
+<arena-allocation>
+  <figure class="arena-figure" aria-label="Arena allocation walkthrough">
+    <figcaption>Planning the inference arena</figcaption>
+    <div class="controls">
+      <button type="button" data-back disabled>Back</button>
+      <button type="button" data-play>Play</button>
+      <button type="button" data-next>Next</button>
+      <span data-counter>1 / {frames.length}</span>
+    </div>
+
+    <p class="label" data-phase>1. Trace definitions and uses</p>
+    <div class="graph-inset">
+      <svg class="graph" height="90" role="img" aria-label="Six operations in execution order. A flows from 0 to 1, B from 1 to both 2 and 4, C from 2 to 3, D from 3 to 4, and E from 4 to 5.">
+        {tensors.map(t => t.uses.map(use => {
+          const longEdge = use - t.defined > 1;
+          const peak = longEdge ? 0 : 46;
+          return (
+            <svg x={position(t.defined)} width={position(use - t.defined)} height="90" data-edge={t.name} data-use={use} style={`--ink:${t.color}`}>
+              <svg width="100%" height="90" viewBox="0 0 100 90" preserveAspectRatio="none">
+                <path d={`M 0 62 C 0 ${peak}, 100 ${peak}, 100 60`} class="edge" vector-effect="non-scaling-stroke" />
+              </svg>
+              <svg x="100%" width="1" height="90"><path d="M -4 56 L 0 63 L 4 56 Z" fill="var(--ink)" /></svg>
+              <text x="50%" y={longEdge ? 12 : 45}>{t.name}</text>
+            </svg>
+          );
+        }))}
+        {ops.map(op => (
+          <svg x={position(op)} width="1" height="90" data-node={op} data-current={op === 0 ? '' : undefined}>
+            <rect x="-19" y="65" width="38" height="23" rx="4" />
+            <text y="81">op {op}</text>
+          </svg>
+        ))}
+      </svg>
+    </div>
+
+    <p class="label">Live ranges <small>· operation index</small></p>
+    <div class="range-axis" aria-hidden="true">{ops.map(op => <span style={`left:${position(op)}`}>{op}</span>)}</div>
+    <div class="ranges" role="img" aria-label="Tensor lifetimes across the scheduled operations">
+      {tensors.map(t => (
+        <div class="range-row">
+          <span class="range-name">{t.name}</span>
+          <div class="range" data-range={t.name} hidden={t.defined !== 0} style={`left:${position(t.defined)}; --ink:${t.color}`}></div>
+        </div>
+      ))}
+    </div>
+
+    <p class="label">Arena <small data-capacity>· 0 bytes reserved</small></p>
+    <div class="memory" role="img" aria-label="Tensor storage, aligned to 16 bytes. Hatching within a tensor marks alignment padding.">
+      <div class="reserved"></div>
+      {tensors.map(t => (
+        <div class="slot" data-slot={t.name} hidden style={`--ink:${t.color}`}>
+          {t.name}
+          <i style={`width:${100 * (1 - t.bytes / (Math.ceil(t.bytes / alignment) * alignment))}%`}></i>
+        </div>
+      ))}
+      <div class="probe" hidden></div>
+      <div class="cursor" hidden></div>
+    </div>
+    <div class="ruler">{ticks.map(tick => <span style={`left:${100 * tick / capacity}%`}>{tick}</span>)}</div>
+    <p class="detail" data-detail aria-live="polite">{frames[0].detail}</p>
+    <noscript>Enable JavaScript to step through the allocation.</noscript>
+  </figure>
+</arena-allocation>
+
+<script>
+  import { capacity, frames, opCount, tensors } from './arenaPlan';
+
+  class ArenaAllocation extends HTMLElement {
+    private index = 0;
+    private timer?: number;
+    private events?: AbortController;
+
+    connectedCallback() {
+      this.events = new AbortController();
+      const { signal } = this.events;
+      this.button('back').addEventListener('click', () => this.step(-1), { signal });
+      this.button('next').addEventListener('click', () => this.step(1), { signal });
+      this.button('play').addEventListener('click', () => this.togglePlayback(), { signal });
+      this.draw();
+    }
+
+    disconnectedCallback() {
+      this.stop();
+      this.events?.abort();
+    }
+
+    private button(name: string) {
+      return this.querySelector<HTMLButtonElement>(`[data-${name}]`)!;
+    }
+
+    private stop() {
+      window.clearInterval(this.timer);
+      this.timer = undefined;
+    }
+
+    private step(delta: number) {
+      this.stop();
+      this.index = Math.max(0, Math.min(frames.length - 1, this.index + delta));
+      this.draw();
+    }
+
+    private togglePlayback() {
+      if (this.timer !== undefined) {
+        this.stop();
+      } else {
+        if (this.index === frames.length - 1) this.index = 0;
+        this.timer = window.setInterval(() => {
+          this.index++;
+          if (this.index === frames.length - 1) this.stop();
+          this.draw();
+        }, 1400);
+      }
+      this.draw();
+    }
+
+    private draw() {
+      const frame = frames[this.index];
+      const packed = frame.pass === 'pack';
+      const percent = (bytes: number) => `${100 * bytes / capacity}%`;
+      this.querySelector('[data-phase]')!.textContent = packed ? '2. Pack the live ranges' : '1. Trace definitions and uses';
+      this.querySelector('[data-counter]')!.textContent = `${this.index + 1} / ${frames.length}`;
+      this.querySelector('[data-detail]')!.textContent = frame.detail;
+      this.button('back').disabled = this.index === 0;
+      this.button('next').disabled = this.index === frames.length - 1;
+      this.button('play').textContent = this.timer !== undefined ? 'Pause' : this.button('next').disabled ? 'Replay' : 'Play';
+
+      for (const node of this.querySelectorAll<SVGElement>('[data-node]')) {
+        node.toggleAttribute('data-current', Number(node.dataset.node) === frame.op);
+      }
+      for (const edge of this.querySelectorAll<SVGElement>('[data-edge]')) {
+        const name = edge.dataset.edge!;
+        const use = Number(edge.dataset.use);
+        edge.toggleAttribute('data-visited', packed || frame.lastSeen[name] >= use);
+        edge.toggleAttribute('data-current', frame.tensor.name === name && (packed || use === frame.op));
+      }
+      for (const tensor of tensors) {
+        const range = this.querySelector<HTMLElement>(`[data-range="${tensor.name}"]`)!;
+        const last = packed ? Math.max(...tensor.uses) : frame.lastSeen[tensor.name];
+        range.hidden = last === undefined;
+        range.style.width = last === undefined ? '0%' : `${100 * (last - tensor.defined) / (opCount - 1)}%`;
+        range.toggleAttribute('data-current', frame.tensor === tensor);
+        const slot = this.querySelector<HTMLElement>(`[data-slot="${tensor.name}"]`)!;
+        const placement = packed && frame.slots.find(item => item.tensor === tensor);
+        slot.hidden = !placement;
+        if (placement) {
+          slot.style.left = percent(placement.offset);
+          slot.style.width = percent(placement.bytes);
+        }
+      }
+      const reserved = packed ? frame.capacity : 0;
+      this.querySelector('[data-capacity]')!.textContent = `· ${reserved} bytes reserved`;
+      this.querySelector<HTMLElement>('.reserved')!.style.width = percent(reserved);
+      const probe = this.querySelector<HTMLElement>('.probe')!;
+      const cursor = this.querySelector<HTMLElement>('.cursor')!;
+      probe.hidden = !packed || frame.placed;
+      cursor.hidden = !packed;
+      if (packed) {
+        cursor.style.left = probe.style.left = percent(frame.candidate.offset);
+        probe.style.width = percent(frame.candidate.bytes);
+        probe.style.backgroundColor = frame.tensor.color;
+      }
+    }
+  }
+
+  if (!customElements.get('arena-allocation')) customElements.define('arena-allocation', ArenaAllocation);
+</script>
+
+<style>
+  arena-allocation { display: block; }
+  .arena-figure { margin: 1.5rem 0; padding: clamp(.8rem, 3vw, 1.5rem); border: 1px solid var(--rule); border-radius: 8px; }
+  figcaption { font: 600 1.4rem/1.25 var(--ui); margin-bottom: .75rem; }
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+  button { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: .24rem .75rem; cursor: pointer; }
+  button[data-play] { min-width: 5rem; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  small, [data-counter], .ruler, .range-axis { color: var(--muted); font-size: .9rem; font-weight: normal; }
+  [data-counter] { margin-left: .4rem; }
+  .label { margin: 1rem 0 .5rem; font-weight: 600; }
+  .graph-inset, .ranges, .range-axis { margin-inline: 22px; }
+  svg { overflow: visible; }
+  .graph { display: block; width: 100%; }
+  .graph text { font: 14px var(--serif); text-anchor: middle; fill: var(--fg); }
+  [data-edge] { opacity: .32; }
+  [data-visited] { opacity: .72; }
+  [data-edge][data-current] { opacity: 1; }
+  .edge { fill: none; stroke: var(--ink); stroke-width: 2; }
+  [data-current] .edge { stroke-width: 3; }
+  [data-node] rect { fill: var(--panel); }
+  [data-node][data-current] rect { fill: var(--accent); }
+  [data-node][data-current] text { fill: var(--bg); }
+  .range-axis, .ruler { position: relative; height: 1.5rem; font-variant-numeric: tabular-nums; }
+  .range-axis span, .ruler span { position: absolute; transform: translateX(-50%); }
+  .ranges { background: repeating-linear-gradient(to right, var(--rule) 0 1px, transparent 1px 20%); border-right: 1px solid var(--rule); }
+  .range-row { position: relative; height: 1.3rem; }
+  .range-name { position: absolute; right: calc(100% + 9px); top: 50%; transform: translateY(-50%); }
+  .range { position: absolute; top: calc(50% - 3px); height: 6px; background: var(--ink); opacity: .55; transition: width .3s; }
+  .range::before, .range::after { content: ''; position: absolute; left: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+  .range::after { left: calc(100% - 3px); }
+  .range[data-current] { opacity: 1; }
+  .memory { height: 2rem; position: relative; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--rule) 5px 6px); }
+  .reserved, .slot, .probe, .cursor { position: absolute; inset-block: 0; transition: left .3s, width .3s; }
+  .reserved { left: 0; background: var(--panel); }
+  .slot { padding-left: .25rem; line-height: 2rem; background: color-mix(in srgb, var(--ink) 30%, var(--bg)); overflow: hidden; }
+  .slot i { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--ink) 50%, transparent) 4px 6px); }
+  .probe { top: -5px; height: 5px; opacity: .75; }
+  .cursor { width: 2px; top: -6px; bottom: -3px; background: var(--fg); }
+  .ruler { margin-top: .2rem; }
+  .ruler span:first-child { transform: none; }
+  .ruler span:last-child { transform: translateX(-100%); }
+  .detail { min-height: 3.3em; margin-top: .5rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) {
+    .range, .reserved, .slot, .probe, .cursor { transition: none; }
+  }
+</style>

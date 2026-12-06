@@ -1,7 +1,6 @@
 ---
-title: "Squeezing FLOPS out of a PlayStation Portable"
-subtitle: "Exploring the Allegrex CPU, hand-tuning scalar code, writing VFPU assembly, porting to Rust, and benchmarking IO — all in pursuit of running a neural network on the console of my youth."
-date: 2026-02-01
+title: "Birding with the PlayStation Portable"
+date: 2026-11-24
 tags: ["psp", "rust", "mips", "vfpu", "neural-networks", "embedded"]
 interactive:
   toc: true
@@ -11,698 +10,159 @@ interactive:
 import CodeTabs from '../../../components/post/CodeTabs.astro';
 import Im2ColGeminiDemo from '../../../components/post/Im2ColGeminiDemo.tsx';
 import TiledMatmulGeminiDemo from '../../../components/post/TiledMatmulGeminiDemo.tsx';
+import ArenaAllocation from '../../../components/post/ArenaAllocation.astro';
+import SlidingWindow from '../../../components/post/SlidingWindow.astro';
+import ClassifierPruning from '../../../components/post/ClassifierPruning.astro';
+import BirdnetOverview from './BirdnetOverview.astro';
+import CompilerFlow from './CompilerFlow.astro';
+import TensorExample from './TensorExample.astro';
+import InferenceTimeline from './InferenceTimeline.astro';
+import rooflinePlot from './model/psp-roofline.svg?no-inline';
+import BirdnetAudio from '../../../components/post/BirdnetAudio.astro';
+import juncoClip from './recording_007.wav?url';
+import PspBirdDemo from '../../../components/post/PspBirdDemo.astro'
 
-This project started with a simple question: can a 2004 handheld run modern ML inference?
 
-Not as a toy demo, but something actually useful - specifically [BirdNET](https://birdnet.cornell.edu/), for recognizing bird songs from the PSP's mic.
+I really hate having my phone on me. But the one thing keeping me from ditching it entirely is the [Merlin](https://www.birds.cornell.edu/home/the-magic-of-merlin/) bird ID app. As a fledgling birder, I rely on its sound ID feature extensively. One day a random thought occurred to me, could I get this running on something that isnt designed to melt my brain? The PSP was the perfect answer - its small, has a microphone, has good battery life, and has an extensive homebrew community. But is it beefy enough to run the type of neural network that Merlin uses for its sound ID? After about 8 months of on-and-off again development, I discovered the answer to be a resounding **yes!**
 
-This post is the full path from first `hello` all the way to "can this thing hear birds?": loading code on real hardware, reading MIPS output instruction-by-instruction, using the VFPU, porting to Rust, benchmarking IO, recording audio, and sanity-checking whether end-to-end inference is realistic.
+<PspBirdDemo/>
 
-## Phase 1: Hello World — Understanding the Hardware
+If you have a PSP running custom firmware, you can [download PSPBird v0.0.1 and try it yourself](https://github.com/saifk00/psp-ml/releases/tag/pspbird-v0.0.1). You’ll need to enable high memory in your custom firmware before launching it.
 
-First step was getting anything to run on real hardware. The [pspdev](https://github.com/pspdev/pspdev) toolchain gives us a GCC cross-compiler targeting `mipsel-psp-elf`. On macOS:
+## The Model
 
-```
-curl -L https://github.com/pspdev/pspdev/releases/latest/download/pspdev-macos-latest-arm64.tar.gz | tar xz
-xattr -rd com.apple.quarantine ./pspdev
-export PSPDEV="$PWD/pspdev"
-export PATH="$PSPDEV/bin:$PATH"
-```
+First a little background. The model Merlin uses is similar to [BirdNET](https://zenodo.org/records/15050749). These models use CNNs over a mel spectrogram to _visually_ identify birdsong patterns.
 
-Hello world on the PSP looks like this:
+<BirdnetOverview />
 
-```c
-#include <pspkernel.h>
-#include <pspdebug.h>
-#include <pspdisplay.h>
+BirdNET v2.4 turns each three-second clip into an embedding, a vector of 1,024 audio features. The final classifier uses that embedding to produce 6,522 raw scores, one per class. Applying a sigmoid to each score gives the confidence I display for that class. Looking through the model’s `labels/en_us.txt`, I found that alongside birds like the prolific `Turdus migratorius_American Robin`, it also has sound classes like `Human vocal_Human vocal`.
 
-PSP_MODULE_INFO("Hello", 0, 1, 0);
-PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
+BirdNET v2.4 is open source, and I began by trying to see how big the model was. As it turns out, even the smallest variant of the model, `BirdNET_v2.4_tflite_int8.zip`, is 45.9 MB. Unfortunately, the [PSP-1000 only had 32MB RAM](https://en.wikipedia.org/wiki/PlayStation_Portable). Fortunately, the PSP-3000 had 64MB RAM. I got on EBay and found one for about $100 USD from Japan.
 
-#define printf pspDebugScreenPrintf
+## Derisking
 
-int main(void) {
-    pspDebugScreenInit();
-    printf("Hello from PSP!\n");
-    while (1) { sceDisplayWaitVblankStart(); }
-    return 0;
-}
-```
+There was one major risk - what if the PSP's mic wasnt 'good enough' for the model to actually recognize birds from its data? Simple test - I wrote a program that would let the user record clips on the PSP then save them to disk. I went to the park to record some birds, then uploaded the result to the BirdNET [demo page](https://birdnet.cornell.edu/demo/), and lo and behold, it recognized the Dark-eyed Junco!
 
-Simple enough. But what actually happens between `main()` and pixels on the LCD?
+<audio controls preload="metadata" src={juncoClip} aria-label="Dark-eyed Junco recorded with the PSP microphone" style="width:100%;max-width:32rem" />
 
-### The EBOOT.PBP Container
+![BirdNET analyzing recording_007.wav with the location filter off. It reports one Dark-eyed Junco detection at 36.3% confidence.](./birdnet-dark-eyed-junco.png)
 
-A container format that wraps an ELF with metadata for the XMB.
+## Planning
 
-The ELF and `DATA.PSP` inside the EBOOT are slightly different. PSPSDK has a `PSP_EBOOT` target that strips debug sections and symbol tables from the ELF.
+While the `int8` version would comfortably fit into RAM, I am stubborn, and decided to aim for getting the 53.0MB `fp16` model running. There are no ML frameworks for the PSP (as of writing), and even a simple interpreter would take space we cannot afford, so my plan was to write an AOT compiler that would accept the `tflite` file, and generate code that could perform inference on the model. Since I am also a masochist, I chose to do this in Rust, which does have support in the homebrew community (through the excellent [rust-psp](https://github.com/overdrivenpotato/rust-psp/) project) though it is certainly not as mature as C.
 
-### Linking and Relocation
+However, there also needs to be some device code that actually _runs_ the inference loop. So my idea for the design was that the compiler will generate Rust code that does the inference, and generates a simple interface to that code so that the user can write the rest of the application.
 
-A little compiler 101:
+<CompilerFlow />
 
-- Generate an object file with ELF type `REL` (relocatable).
-- GCC puts startup code in `.text.startup` (not `.text`, surprisingly).
-- On this MIPS core that helps because the instruction cache is only 16 KiB; we keep startup noise away from hot code.
+## TFLite
 
-Before linking, function calls look like this:
+My compiler turns each op in the TFLite graph into a Rust function call. The arguments are slices pointing to the buffers that hold the tensors. For intermediate results, the compiler assigns each tensor an offset in the *arena*, one contiguous block of PSP memory.
 
-```
-8:  0c000000    jal  0 <main>     ; jump to address 0 (!)
-```
+The diagram shows the first two ops from BirdNET’s `audio-model-int8.tflite`. Both read the same audio input. Tensor 80 tells `REDUCE_MIN` to reduce along the sample axis. The Rust below includes the third op so you can see when the compiler gets those first four bytes back. I’ve dropped the `usize` suffixes from the generated code for readability.
 
-`jal 0` means jump to address 0. We haven't linked yet, so the compiler writes relocation info:
-
-```
-Relocation section '.rel.text.startup':
- Offset     Info    Type          Sym. Name
-00000008  00001004 R_MIPS_26     pspDebugScreenInit
-```
-
-8 bytes into `.text.startup`, patch the lower 26 bits with the target symbol address (`pspDebugScreenInit`), preserving the instruction bits (JAL opcode) via `R_MIPS_26`.
-
-### Execution: No MMU, Just Load and Go
-
-The PSP has no MMU, so loading is pretty literal. `sceKernelCreateThread` allocates/initializes a TCB; `sceKernelStartThread` sets it `READY` and passes arguments.
-
-Context switching is the fun part: we know what we need to load into registers, but we also need registers to run the context-switch code.
-
-### The Allegrex Instruction Cache
-
-Cache geometry really matters here because the CPU budget is tiny. Allegrex has a 16 KiB, 2-way set-associative I-cache with 64-byte lines:
-
-```
-16 KiB / 64 B per line = 256 lines total
-256 lines / 2 ways   = 128 sets
-
-Address decomposition (32 bits):
-┌─────────────────────┬───────────┬──────────┐
-│        Tag          │ Set Index │  Offset  │
-│      (19 bits)      │ (7 bits)  │ (6 bits) │
-└─────────────────────┴───────────┴──────────┘
-
-Each set has 2 lines scanned in parallel for tag match.
-Each line holds 16 instructions.
-```
-
-Only 256 cache lines total, so every instruction matters.
-
-### What Else Is Inside the Tachyon SoC
-
-Tachyon has more than just Allegrex:
-
-- **VFPU (COP2)** — 128 32-bit registers, ~22 cycles for a 4×4 matmul.
-- **Media Engine** — another MIPS core for media encoding/decoding (not directly accessible to us).
-- **VME** — kind of a mystery/reconfigurable DSP.
-- **Graphics Engine** — MMIO at `0xBD400000`, command-driven.
-
-## Phase 2: Optimizing Scalar Matrix Multiply
-
-Now for the real question: how fast can we multiply matrices on this thing?
-
-Start with the obvious triple loop in C:
-
-```c
-void mat_mul(const float *A, const float *B, float *C,
-            int M, int N, int K) {
-  for (int i = 0; i < M; i++)
-    for (int j = 0; j < N; j++) {
-      float sum = 0.0f;
-      for (int k = 0; k < K; k++)
-        sum += A[i*K + k] * B[k*N + j];
-      C[i*N + j] = sum;
-    }
-}
-```
-
-Compiled with `-O2`, this comes out to 172 bytes of MIPS for `mat_mul`.
-
-Here's the tight scalar loop and generated hot path side-by-side:
-
-<CodeTabs tabs={[{ id: 'c', label: 'C (inner loop)' }, { id: 'asm', label: 'MIPS ASM (hot path)' }]} label="Scalar loop and generated MIPS">
-  <div slot="c">
-
-```c
-for (int k = 0; k < K; k++)
-  sum += A[i*K + k] * B[k*N + j];
-```
-
-  </div>
-  <div slot="asm">
-
-```asm
-34: lwc1   $f0, 0(v0)        ; load A[i*K + k]
-38: lwc1   $f2, 0(v1)        ; load B[k*N + j]
-3c: addiu  v0, v0, 4         ; advance A pointer (contiguous)
-40: addu   v1, v1, t1        ; advance B pointer (strided)
-44: mul.s  $f0, $f0, $f2     ; single-precision multiply
-48: bne    a0, v0, 0x34      ; loop if more k values
-4c: add.s  $f1, $f1, $f0     ; (delay slot) sum += product
-```
-
-  </div>
-</CodeTabs>
-
-### Reading the Assembly
-
-Register allocation follows MIPS EABI conventions:
-
-```
-Arguments:
-  a0 = A (pointer to first matrix)
-  a1 = B (pointer to second matrix)
-  a2 = C (pointer to result matrix)
-  a3 = M (rows of A / rows of C)
-  t0 = N (cols of B / cols of C)     — 5th arg in register (EABI)
-  t1 = K (cols of A / rows of B)     — 6th arg in register (EABI)
-```
-
-That last `add.s` sits in the branch delay slot. On MIPS, the instruction after a branch always executes, so GCC gets accumulation + loop control overlap for free.
-
-### Eliminating Dead Code with \_\_builtin\_unreachable
-
-Even at `-O2`, there are obvious inefficiencies:
-
-- early exits for `M <= 0` and `N <= 0`
-- a zero-fill fallback path when `K <= 0`
-
-For this benchmark, all dims are positive, so those paths are dead weight.
-
-The zero-fill fallback is especially wasteful. If `K <= 0`, the inner loop never runs, but `sum` was initialized to `0.0f`, so GCC emits a whole loop to store zeros.
-
-We can tell GCC these branches are impossible via `__builtin_unreachable`:
-
-<CodeTabs tabs={[{ id: 'dead-asm', label: 'Dead fallback ASM' }, { id: 'hint-c', label: 'C hint' }]} label="Dead path removal">
-  <div slot="dead-asm">
-
-```asm
-38: addiu  t4, t4, 1       ; j++
-3c: sw     zero, 0(t3)     ; C[i*N + j] = 0
-40: addiu  t5, t5, 4       ; advance B pointer (unused!)
-44: bne    t0, t4, 0x38    ; loop until done
-48: addiu  t3, t3, 4       ; (delay slot) advance C pointer
-```
-
-  </div>
-  <div slot="hint-c">
-
-```c
-if (M <= 0) __builtin_unreachable();
-if (N <= 0) __builtin_unreachable();
-if (K <= 0) __builtin_unreachable();
-```
-
-  </div>
-</CodeTabs>
-
-### The Cascade Effect
-
-Expected savings:
-
-- 3 early-exit instructions
-- 6 instructions from guard + zero-fill loop
-
-Actual savings were bigger. We also lose:
-
-- 2 instructions from duplicated return blocks
-- 1 trampoline branch for final store
-
-Once dead paths are removed, the last store just falls through naturally.
-
-> **Result:** 3 + 6 + 2 + 1 = 12 instructions removed. 172 bytes → 124 bytes. `mat_mul` now fits in **2 cache lines** instead of 3 - wahoo.
-
-The original code layout had this structure:
-
-```
-0x00  [entry + guards]
-0x10  [outer loop setup]
-0x24  [middle loop start]
-0x30    bgtz t1, 0x78  ───────┐  "if K > 0, goto inner loop"
-0x38    [zero-fill fallback]  │
-0x4c  [outer loop advance]    │
-0x60  [return]                │
-0x68  [store + advance j]     │  ← trampoline target
-0x78  [inner loop setup]  ◄───┘
-0x84  [inner loop body]
-0x98    bne → 0x84            "loop back if more k"
-0xa0    b → 0x68              ← extra branch to store
-0xa8  [duplicate return]
-```
-
-After the optimization, it collapses to a clean linear flow:
-
-```
-0x00  [setup]
-0x18  [outer loop]
-0x28    [inner loop setup]
-0x34    [inner loop body]
-0x48    bne → 0x34        "loop back if more k"
-0x50  [store + advance j] ← falls through, no trampoline
-0x5c    bne → 0x28        "next j"
-0x64  [outer loop advance]
-0x70    bne → 0x18        "next i"
-0x78  [return]
-```
-
-### Why Not Unroll?
-
-Normally we'd consider unrolling a 7-instruction loop. Here it doesn't buy much:
-
-- branch overhead is minimal (delay slot already used productively)
-- MIPS32 has no `madd.s` (that shows up in later ISAs)
-- unrolling increases code size and register pressure
-
-Not worth it on this hardware.
-
-## Phase 3: Unleashing the VFPU
-
-We squeezed out what we could from scalar code, so now we go VFPU.
-
-### Register Architecture
-
-VFPU has 128 32-bit registers, grouped as 8 primitive 4×4 matrices.
-
-Important detail: sub-vectors/sub-matrices never cross primitive matrix boundaries. Addressing modes can alias the same physical registers, so some instructions require non-overlapping input/output regs.
-
-Instruction suffixes are `.s/.p/.t/.q`, register prefixes are `S/R/C/M`.
-
-Best reference is still the [pspdev VFPU docs](https://pspdev.github.io/vfpu-docs/docs.pdf).
-
-### The Column-Major Surprise
-
-There are a few SDK options. `openTri` has `triMat4Mul`, and disassembling it is... weird:
-
-```asm
-move   v0, a0            ; save output pointer
-lv.q   C100, 0(a1)       ; load rows of B as column vectors
-lv.q   C110, 16(a1)
-lv.q   C120, 32(a1)
-lv.q   C130, 48(a1)
-lv.q   C200, 0(a2)       ; load rows of C as column vectors
-lv.q   C210, 16(a2)
-lv.q   C220, 32(a2)
-lv.q   C230, 48(a2)
-vmmul.q E000, E200, E100  ; matrix multiply
-sv.q   C000, 0(a0)       ; store result as column vectors
-sv.q   C010, 16(a0)
-sv.q   C020, 32(a0)
-sv.q   C030, 48(a0)
-jr     ra
-```
-
-It looks like row-major data is loaded as columns, order is reversed, then output is flipped back. Very convoluted.
-
-I initially thought it was wrong and had Claude generate a PPSSPP test harness. The VFPU output looked transposed:
-
-```
-Scalar:       VFPU (tri):
-19  22        23  34
-43  50        31  46
-```
-
-Then it clicked: VFPU is naturally **column-major** (Sx01 is one row below Sx00), while C arrays are row-major.
-
-So the "gymnastics" are transpose-in, multiply, transpose-out. Correct, but expensive if you include transpose cost.
-
-### A Direct Approach
-
-Instead, we can just write inline asm that accepts normal C arrays:
-
-```c
-void mat_mul_4x4_vfpu(float *C, const float *A, float *B) {
-  __asm__ volatile(
-    "lv.q   R000,  0(%1)\n"    // row 0 of A → row 0 of M0
-    "lv.q   R001, 16(%1)\n"    // row 1 of A → row 1 of M0
-    "lv.q   R002, 32(%1)\n"    // row 2 of A → row 2 of M0
-    "lv.q   R003, 48(%1)\n"    // row 3 of A → row 3 of M0
-    "lv.q   R100,  0(%2)\n"    // row 0 of B → row 0 of M1
-    "lv.q   R101, 16(%2)\n"    // row 1 of B → row 1 of M1
-    "lv.q   R102, 32(%2)\n"    // row 2 of B → row 2 of M1
-    "lv.q   R103, 48(%2)\n"    // row 3 of B → row 3 of M1
-    "vmmul.q M200, M000, M100\n" // M2 = M0 × M1
-    "sv.q   R200,  0(%0)\n"    // store result rows
-    "sv.q   R201, 16(%0)\n"
-    "sv.q   R202, 32(%0)\n"
-    "sv.q   R203, 48(%0)\n"
-    : : "r"(C), "r"(A), "r"(B) : "memory"
-  );
-}
-```
-
-### Profiling
-
-PSP has profiler registers at `0xBC400000`, but PPSSPP doesn't back them. Trying `pspDebugProfilerEnable` segfaults because that mapped address isn't actually allocated.
-
-So in emulator I used `sceKernelGetSystemTimeLow` over 10,000 iterations:
-
-| Implementation | Emulator (PPSSPP) | Real PSP |
-|---|---|---|
-| Scalar 4×4 | 28,440 μs | 48,024 μs |
-| VFPU (openTri, includes transpose work) | 16,877 μs | — |
-| VFPU (inline asm) | 1,307 μs | 2,853 μs |
-
-Our inline asm is almost **12× faster** than `openTri` when `openTri` includes transpose work (16,877 μs). If we move transpose work outside the benchmark loop, both converge around ~1,300 μs for 10,000 calls in emulation.
-
-### Sanity-Checking the Numbers
-
-Quick sanity check:
-
-- `vmmul.q` throughput ~16 cycles, latency ~22 cycles
-- lower bound is roughly 8 loads + vmmul latency + 4 stores + loop overhead ≈ 37 cycles/op
-- Allegrex is 333 MHz
-
-```
-1,300 μs × 333 cycles/μs = 432k cycles
-432k / 10k iterations   = 43.2 cycles/iteration
-```
-
-That lands near ~14% overhead, which is plausible for emulation.
-
-> **Real hardware is different.** Scalar→VFPU speedup is 21.7× in emulator vs 16.8× on PSP. Makes sense: emulator can implement VFPU ops on modern CPUs without all real hardware constraints.
-
-### Enabling the VFPU for PRX Modules
-
-One gotcha with PSPLINK: VFPU must be explicitly enabled via thread attributes. Without `THREAD_ATTR_VFPU`, first VFPU instruction throws "Coprocessor unusable":
-
-```
-Exception - Coprocessor unusable
-Thread ID - 0x042DB813
-EPC       - 0x08806B48
-Cause     - 0x2000002C
-```
-
-`EPC` points to the faulting instruction; disassembly confirms it's the first `lv.q`. Fix is one flag:
-
-```c
-PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
-```
-
-## Phase 4: Porting to Rust and Measuring IO
-
-With C side validated, I moved to Rust via [cargo-psp](https://github.com/overdrivenpotato/rust-psp).
-
-### How cargo-psp Works
-
-At a high level, `cargo-psp` does:
-
-```
-cargo build \
-  -Z build-std=core,compiler_builtins,alloc,panic_unwind,panic_abort \
-  --target mipsel-sony-psp \
-  --message-format=json-render-diagnostics
-```
-
-Then fixups/import handling, `prxgen` (ELF→PRX), `MKSFO`, then `pbp-pack` to make `EBOOT.PBP`.
-
-### The PSP's Dynamic Linking Model
-
-PSP syscall loading is beautifully weird. You call `sceDisplayWaitVblankStart`, but linked PRX still has unresolved stubs; firmware patches syscall targets at load time.
-
-The kernel uses four sections for this:
-
-```
-// 1. Library names
-.rodata.sceResident   → "sceDisplay", "sceNet", ...
-
-// 2. Function IDs (32-bit hashes)
-.rodata.sceNid        → sceDisplayWaitVblankStart = 0x984C27E7
-
-// 3. Stub code (placeholder, patched by firmware)
-.sceStub.text         → jr $ra; syscall N
-
-// 4. Index tying it all together
-.lib.stub             → { name, nid_table, stub_table, count }
-```
-
-Kernel walks `.lib.stub`, resolves library names/NIDs, and patches stubs. So you only ship stubs for functions you actually call.
-
-```
-.text                          .sceStub.text
-─────                          ──────────────
-jal 0xf1f8  ──────────────────►  [placeholder data]
-                                       │
-                                       │ PSP loader patches
-                                       ▼
-                                  jr $ra
-                                  syscall N
-```
-
-### VFPU in Rust
-
-Rust version uses `vfpu_asm!` (nightly + `#![feature(asm_experimental_arch)]`) and looks basically the same as C inline asm.
+<TensorExample>
 
 ```rust
-unsafe {
-    vfpu_asm!(
-        "lv.q R000,  0({0})",
-        "lv.q R001, 16({0})",
-        "lv.q R002, 32({0})",
-        "lv.q R003, 48({0})",
-        "lv.q R100,  0({1})",
-        "lv.q R101, 16({1})",
-        "lv.q R102, 32({1})",
-        "lv.q R103, 48({1})",
-        "vmmul.q M200, M000, M100",
-        "sv.q R200,  0({2})",
-        "sv.q R201, 16({2})",
-        "sv.q R202, 32({2})",
-        "sv.q R203, 48({2})",
-        in(reg) (a.as_ptr()),
-        in(reg) (b.as_ptr()),
-        in(reg) (c.as_mut_ptr()),
-        options(nostack),
-    );
+{
+    let t_148 = &mut arena[0..1];
+    reduce_min(input, t_148);
+}
+{
+    let [t_148, t_149] = arena.get_disjoint_mut([0..1, 4..144004]).unwrap();
+    binary_sub(input, t_148, t_149, 1);
+}
+{
+    let [t_149, t_150] = arena.get_disjoint_mut([4..144004, 0..1]).unwrap();
+    reduce_max(t_149, t_150);
 }
 ```
 
-### IO Benchmarks: How Fast Can We Feed the Beast?
+</TensorExample>
 
-IO matters a lot here; we're moving a lot of data relative to PSP memory/bandwidth.
+`reduce_min` puts the lowest audio sample in `t_148`, the first float in the arena. Subtraction needs that minimum and somewhere to write 144,000 samples at the same time. The two ranges in `get_disjoint_mut` count floats, so `t_149` starts at byte 16. Once subtraction finishes, the minimum has had its last reader. Now `reduce_max` can put its answer in those same first four bytes under a new name, `t_150`.
 
-During development, primary path is PSPLINK over USB (`host0:` via `usbhostfs`).
+My first version got the offsets right and the Rust wrong. It made mutable slices for every tensor at the start of inference, including two slices for those first four bytes. The compiler now gives each op its own block and borrows just the ranges it needs. I checked these three tensors against TFLite on the same three-second recording, including every sample that subtraction wrote. All three matched exactly on the host. Across the full model, all 6,522 scores were bit-for-bit identical before and after the arena change. TFLite picked the same bird on that clip, though its final scores differed from both builds.
 
-`IoFileMgrForUser` parses path prefixes (`ms0:`, `host0:`, etc.) and forwards to the right driver. `usbhostfs` read block max is 64 KiB:
+## Signs of Life
 
-```c
-#define HOSTFS_MAX_BLOCK   (64*1024)     // max read block
-#define HOSTFS_BULK_MAXWRITE (1024*1024)  // max write block
-```
+It was a lot of grunt work from there - there are 35 unique ops in the BirdNET inference graph and each one needs to be implemented for the PSP. At this point I was not worried about performance - the goal was just to get a working inference function whose outputs I could compare with the TFLite interpreter on my CPU.
 
-Before DMA, driver calls `sceKernelDcacheWritebackRange` so USB doesn't read stale dirty-cache data.
 
-Benchmarking 4 MiB transfers (64 KiB blocks) on real hardware:
-
-| Direction | Bandwidth | Time (4 MiB) |
-|---|---|---|
-| Read (USB → PSP) | 22.81 MiB/s | 175 ms |
-| Write (PSP → USB) | 14.90 MiB/s | 268 ms |
-
-### Can We Actually Run a Neural Network?
-
-With an eye to [BirdNET v2.4](https://birdnet-team.github.io/BirdNET-Analyzer/models.html), let's do the math:
-
-| Parameter | Value |
-|---|---|
-| Model size (FP32) | 50.5 MB |
-| Load time over USB | ~2.21 s |
-| Total FLOPs | 826 MFLOP |
-| Measured VFPU throughput | 348 MFLOP/s |
-| Inference time (estimate) | ~2.37 s |
-| RAM remaining after model | ~16 MB |
-
-Throughput estimate comes from what I measured on PSP with 10,000 4×4 matmuls: each is 64 multiplies + 48 adds = 112 FLOPs, giving ~348 MFLOP/s.
-
-> **Verdict:** ~5s from cold start to first inference. Tight, but workable.
->
-> Also, 0.348 GFLOP/s is far below the VFPU's 3.2 GFLOP/s theoretical peak. There's headroom if we're clever.
-
-## Phase 5: Recording Audio on the PSP
-
-To record bird sounds, we need mic access.
-
-I wanted to prototype whether PSP audio quality is good enough for birdnet via https://birdnet.cornell.edu/demo/, but the only recorder homebrew I found was [PSP Audio Recorder](https://www.gamebrew.org/wiki/PSP_Audio_Recorder) (2006), and it runs as a kernel module, which is cumbersome (can't run it over psplink, for example).
-
-So I rewrote a similar recorder in Rust.
-
-### The Kernel Module Problem
-
-The original C audio recorder uses a two-stage loader pattern typical of PSP kernel modules. A user-mode stub loads the actual kernel PRX:
-
-```c
-PSP_MODULE_INFO("BOOT_PRX", 0x1000, 1, 1);  // 0x1000 = kernel mode
-
-int main_thread(SceSize args, void *argp) {
-    pspKernelSetKernelPC();
-    pspSdkInstallNoDeviceCheckPatch();
-    pspSdkInstallNoPlainModuleCheckPatch();
-    // ... load and start record.prx
-    mod = sceKernelLoadModule(path, 0, NULL);
-    mod = sceKernelStartModule(mod, ...);
-}
-```
-
-That flow needs kernel privileges, CFW patch calls, and a separate PRX. Bad dev loop.
-
-Good news: `sceAudioInputBlocking` works fine in user mode on modern CFW, so we can skip the kernel-module path.
-
-### A User-Mode Recorder in Rust
-
-Rust implementation is straightforward: `sceAudioInputInit`, then `sceAudioInputBlocking` in a loop with 1024-sample chunks at 44.1 kHz, 16-bit mono:
+The final signature looks like:
 
 ```rust
-fn record_chunk(&mut self) {
-    let mut buf = [0i16; 1024];
-    unsafe {
-        sceAudioInputBlocking(
-            buf.len() as i32,
-            self.get_input_freq(),
-            buf.as_mut_ptr() as *mut c_void,
-        );
-    }
-    self.samples.extend_from_slice(&buf);
-}
+pub fn forward(input: &[f32; 144000], output: &mut [f32; 6522])
 ```
 
-Samples go into `Vec<i16>` (`extern crate alloc`), then we write WAV with a manual 44-byte header (RIFF/WAVE + PCM payload).
+I tested the first int8 build on this three-second clip.
 
-### Offline-First Design
+<BirdnetAudio clip="first-run" />
 
-Practical design constraint: PSP won't always be tethered over USB.
+On four consecutive runs, the PSP and the TFLite interpreter on my CPU picked the same bird, Pyrrhuloxia, with the same top raw score of 0.6622. Inference took 20 seconds (!) and ~50MB of RAM.
 
-So recorder is offline-first:
+## Make It Faster
 
-- if `host0:` is available, write WAV directly to host
-- otherwise cache to `ms0:/PSP/MUSIC/AUDREC/`
-- next time USB is connected, upload cached recordings
+20 seconds to process a 3 second clip - not great. I spent the next few weeks trying to optimize it down below 3s so we could have real time inference - the idea was to store a 3s buffer, and run inference over it while the next 3s buffer was being collected. The entire list of optimizations is probably too much for this post, but this section goes over some highlights.
 
-We detect connectivity by attempting to open `host0:/` as a directory — if `sceIoDopen` returns a non-negative file descriptor, we're connected:
+<InferenceTimeline />
+
+### VFPU
+
+The PSP is, of course, a piece of hardware designed for running video games. As such, it includes a special coprocessor called the Vectorized Floating-Point Unit, which is quite unique - it consists of a set of registers that can be addressed like vectors or matrices (up to 4x4, as is common in graphics) along with some special opcodes. [This](https://pspdev.github.io/vfpu-docs/#vfpu-unit) is an excellent reference. To make use of it in Rust, I used inline assembly. The first mel projection takes 511 audio frames and combines 1,025 FFT bins into 96 mel bands per frame. On the PSP that took 2.98 seconds with scalar dot products, almost as long as the recording itself. With the inputs packed for a 4×8 tiled VFPU kernel, it took 149 milliseconds, about 20× faster.
+
+Here's the multiply-and-accumulate part of the inner loop.
 
 ```rust
-fn is_host0_available() -> bool {
-    let fd = unsafe { sceIoDopen(b"host0:/\0".as_ptr()) };
-    if fd.0 >= 0 {
-        unsafe { sceIoDclose(fd) };
-        true
-    } else { false }
-}
+vfpu_asm!(
+    // Tile loads omitted. M000 holds one 4×4 tile of audio data.
+    "vmmul.q M300, M000, E100",
+    "vmmul.q M400, M000, E200",
+
+    // Add the first product to the running sum, four floats at a time.
+    "vadd.q R500, R500, R300",
+    "vadd.q R501, R501, R301",
+    "vadd.q R502, R502, R302",
+    "vadd.q R503, R503, R303",
+    // The second product accumulates the same way.
+    // Loop control and stores omitted.
+);
 ```
 
-## Phase 6: Can the PSP's Mic Hear Birds?
+Notice that `M300` and the four rows `R300` through `R303` name the same registers. I can write the product as a matrix and immediately read it back a row at a time to add it to the running sum. Both multiplies reuse the audio tile in `M000` with different filter weights, so that one tile contributes to four frames × eight mel bands.
 
-Before writing the whole inference stack, first question was simple: is PSP mic quality even good enough for BirdNET?
+### Geographic Pruning
 
-I recorded a few bird songs from my living room (they're pretty far away) and uploaded them to [birdnet.cornell.edu/demo](https://birdnet.cornell.edu/demo/).
+One day, I took the PSP out for a trial run. A cardinal chirped nearby, yielding a 30% probability on my screen. But I also saw a 0.5% chance that it was... `Cicinnurus respublica_Wilson's Bird-of-Paradise` !? I looked it up:
 
-It worked. BirdNET picked up a Dark-eyed Junco (*Junco hyemalis*) from a PSP recording.
+![Wilson’s bird-of-paradise with a blue crown, scarlet back, and two curled tail feathers.](./wilsons-bird-of-paradise.jpg)
 
-> **Validation:** PSP mic quality is good enough for bird-song recognition. End-to-end is feasible; the rest is engineering.
+There is no chance this thing would be caught dead roaming around Southern Ontario. So, thinking about the model architecture, I realized that the last FullyConnected layer, with its 6,522 × 1,024 weight matrix (one row per class, one column per input feature), is wasting most of its weights computing scores for birds I will (sadly) never see in my life. So I implemented a feature called 'geographic pruning' - BirdNET ships a meta model that predicts which species are likely at a given latitude, longitude, and week of year. The idea is that when the program starts, the user can select one of a few region presets, which simply swaps out the classifier for a 'pruned' classifier containing the rows for the 500 most likely bird species in the selected area plus 13 non-bird sound classes. This shrunk the required memory from 50MB to 27MB - much more breathing room!
 
-## Phase 7: Error Handling in `no_std` Rust
+<ClassifierPruning />
 
-As the codebase grew, debugging got painful. PSP syscalls return negative `i32` values like `-2147418110`, which is not super readable.
+### Custom Frontend
+One of the first things the model needs to do is compute the FFT of a sliding window over the inputs.
+<SlidingWindow/>
 
-### PSP Error Code Anatomy
+On the PSP, the strided FFT and the rewritten mel filterbank together cut frontend time from 1,459 ms to 826 ms. The arena for the frontend shrank from 9,301 KiB to 2,245 KiB. With the 500-species preset, that brought the time for the whole model down from 5.62 s to 4.87 s per clip.
 
-PSP error codes follow `0x8XYYNNNN`:
+### Going the Distance
 
-| Prefix | Category |
-|---|---|
-| `0x8000XXXX` | Common/generic errors |
-| `0x8001XXXX` | POSIX errno (maps directly to C errno values) |
-| `0x8002XXXX` | Kernel errors |
-| `0x8021XXXX` | UMD errors |
+Pruning had freed a lot of room. So much room, in fact, that I could accomodate the _FP32_ model! With the 500-species preset, the whole `.tflite` went from 51.73 MB to 27.09 MB. Almost all of that saving came from the classifier matrix, which shrank from 26.71 MB to 2.10 MB. That left 26.87 MB of convolution and dense layer weights in the pruned model, plus 0.11 MB of biases.
 
-`0x8001XXXX` maps directly to POSIX errno values (`0x80010002` = ENOENT, `0x8001000D` = EACCES, etc.).
+Better yet, the FP32 model actually ran _faster_! With the 500-species preset and the smaller FFT enabled for both models, the PSP took 4,668 ms to process the cardinal clip with the int8 model and 4,296 ms with FP32. Both ran the math in single precision on the VFPU. Switching to FP32 let me skip unpacking quantized weights into floats and simulating activation quantization, saving 372 ms per clip.
 
-### Why Not Just Use `strerror()`?
+### The Finish Line
 
-First instinct was to call newlib `strerror()` via FFI:
+After packing the convolution weights at compile time and tightening up the convolution kernels, I got it down to 2.09 seconds. How much faster could it go? I ran some benchmarks and rounded the PSP’s matrix throughput to 2 GFLOP/s and its memory bandwidth to 200 MB/s. The pruned backbone and classifier do about 670 million floating-point operations per clip. Adding up each op’s inputs, outputs and weights gives about 172 MB of traffic, or **3.9 FLOP per byte**.
 
-```rust
-#[link(name = "c")]
-extern "C" {
-    fn strerror(errnum: c_int) -> *const c_char;
-}
-```
+<img src={rooflinePlot} width="540" height="358" loading="lazy" style="display:block;width:100%;max-width:34rem;height:auto;margin:1rem auto" alt="PSP roofline plot. At 3.9 FLOP per byte, the bandwidth ceiling is 0.78 GFLOP/s and the pruned backbone and classifier reach 0.44 GFLOP/s. The roof levels off at 2 GFLOP/s at 10 FLOP per byte." />
 
-Doesn't work. `rust-psp` is pure `no_std` and doesn't link newlib/libc.
+At that intensity, bandwidth puts the ceiling around 0.78 GFLOP/s. I was getting 0.44 GFLOP/s, about 56% of the way there. Even hitting that line would take roughly 0.86 seconds for the backbone and classifier, plus another 0.55 seconds if I left the frontend alone. There was room to keep tinkering, but at 2.09 seconds the PSP could finish one three-second clip with almost a second to spare before the next one was ready. Good enough!
 
-When force-linking `libc.a`:
+## Now What?
 
-1. linker couldn't find it without explicit search path
-2. once found, ABI/binding errors showed up (`symbol has invalid binding: 0`)
+There's a whole lot I left out to save space. For example, the actual process of running and benchmarking programs on the PSP without having to restart it, implementing the rendering system that shows pictures of the identified birds next to the histogram, some quirks of the FFT frontend, and even some tricky kernel debugging, but I will leave those for their own posts.
 
-So practically: not worth invasive rust-psp build changes just for error strings.
-
-### A Manual Lookup Table
-
-Practical solution is a manual lookup table:
-
-```rust
-fn psp_strerror(code: i32) -> &'static str {
-    let code = code as u32;
-    match code {
-        0x80010002 => "ENOENT: No such file or directory",
-        0x8001000D => "EACCES: Permission denied",
-        0x80000022 => "SCE_ERROR_OUT_OF_MEMORY",
-        // ... ~30 more entries
-        _ => match code & 0xFFFF0000 {
-            0x80010000 => "Unknown POSIX errno",
-            0x80020000 => "Unknown kernel error",
-            _ => "Unknown error",
-        }
-    }
-}
-```
-
-Fallback masks upper 16 bits so unknown codes are still categorized by subsystem. Works in `no_std` with zero dependencies.
-
-```
-// Before:
-dprintln!("Error: {}", fd.0);
-//   Error: -2147418110
-
-// After:
-dprintln!("Error: {:#010x} {}", fd.0 as u32, psp_strerror(fd.0));
-//   Error: 0x80010002 ENOENT: No such file or directory
-```
-
-## Appendix: im2col Visualization
-
-I had Gemini sketch an im2col visualizer, so I cleaned it up and embedded it here as an appendix.
-
-Use the mode switch to compare direct convolution vs im2col/GEMM form, then step through the 16 positions.
-
-<Im2ColGeminiDemo client:visible />
-
-## Appendix: Tiled 4x4 MatMul Visualization
-
-Another Gemini-generated sketch, cleaned up and aligned.
-
-This one demonstrates tiled matmul when the primitive op is 4x4 and the shapes are:
-
-- A: 7 x 6
-- B: 6 x 9
-- C: 7 x 9
-
-Step through and watch the active A/B/C tiles:
-`C[r, c] += A[r, n] x B[n, c]`.
-
-<TiledMatmulGeminiDemo client:visible />
-
-## What I Learned
-
-Main takeaways:
-
-- constraints breed creativity (`64MB` RAM, `333MHz`, 4×4 VFPU model)
-- old hardware + modern compiler thinking actually works
-- incremental de-risking was huge (audio validation before full inference work)
-- rabbit holes were half the fun (NIDs, CRT/linking, VFPU quirks, PSP IO stack)
-
-The most satisfying moment was uploading a WAV recorded on 2005 hardware and seeing BirdNET identify the bird.
-
-The PSP mic works, the VFPU has headroom, and the IO budget is tight but feasible. Next step is obvious: build the full on-device inference runtime.
-
----
-
-*Built with a cross-compiler, a lot of `objdump`, and a PSP that still has battery life after 20 years.*
+I'm writing this post months after having finished the project, and can see many ways I would do things differently were I to start again today. But such is the nature of learning. At the end of the day, I have a birdsong classifier on my PSP in the year of our lord 2026 and that is enough for me.

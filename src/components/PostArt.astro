@@ -1,0 +1,30 @@
+---
+import { Image } from 'astro:assets';
+import cardinals from '../content/posts/psp-neural-networks/model/northern-cardinals.jpg';
+import divergenceArt from '../assets/povray/divergence-jacobian.png';
+import krzArt from '../assets/povray/krz-xanadu.png';
+import stackingArt from '../assets/povray/gpu-flat-stacking.png';
+import backpack from '../content/projects/opengl-render-system/demopic.png';
+import pleiades from '../content/projects/orion-nebula-imaging/maybePleiades_CC_MSLT_DBE.png';
+
+interface Props {
+  slug: string;
+  cover?: boolean;
+}
+const { slug, cover = false } = Astro.props;
+const width = cover ? 640 : 180;
+const loading = cover ? 'eager' : 'lazy';
+---
+<span class:list={['track-art', slug, { 'cover-art': cover }]} aria-hidden="true">
+  {slug === 'psp-neural-networks' && <Image src={cardinals} width={width} alt="" loading={loading} />}
+  {slug === 'divergence-is-the-trace-of-the-jacobian' && <Image src={divergenceArt} width={width} alt="" loading={loading} />}
+  {slug === 'kentucky-route-zero-xanadu' && <Image src={krzArt} width={width} alt="" loading={loading} />}
+  {slug === 'gpu-flat-stacking' && <Image src={stackingArt} width={width} alt="" loading={loading} />}
+  {slug === 'opengl-render-system' && <Image src={backpack} width={width} alt="" loading={loading} />}
+  {slug === 'orion-nebula-imaging' && <Image src={pleiades} width={width} alt="" loading={loading} />}
+  {slug === 'chip8-emulator' && (
+    <svg class="art-glyph" viewBox="0 0 16 12" shape-rendering="crispEdges">
+      <path fill="#d6ff63" d="M4 2h1v1H4zm7 0h1v1h-1zM5 3h1v1H5zm5 0h1v1H5zm-1 1h8v1H4zM3 5h2v1H3zm3 0h4v1H6zm5 0h2v1h-2zM2 6h12v1H2zM2 7h1v2H2zm2 0h8v1H4zm9 0h1v2h-1zM4 8h1v1H4zm7 0h1v1h-1zM5 9h2v1H5zm4 0h2v1H9z" />
+    </svg>
+  )}
+</span>

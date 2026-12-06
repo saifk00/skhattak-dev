@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="4" fill="#0d1117"/>
-  <text x="16" y="22" text-anchor="middle" font-family="monospace" font-size="18" font-weight="bold" fill="#58a6ff">S</text>
+  <defs>
+    <linearGradient id="reflection" x2=".35" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#77c7bc"/><stop offset=".36" stop-color="#f4fff0"/>
+      <stop offset=".52" stop-color="#bdcdd1"/><stop offset=".53" stop-color="#2c2538"/>
+      <stop offset="1" stop-color="#b9a8df"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="6" fill="#211d32"/>
+  <circle cx="16" cy="16" r="10" fill="url(#reflection)"/>
+  <path d="M25 9c8-3 5 2-7 9S-1 26 4 20l3-3" fill="none" stroke="#d6ff63" stroke-width="1.6"/>
 </svg>

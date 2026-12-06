@@ -1,0 +1,76 @@
+---
+// Wall time for a whole three-second clip. The final PSPBird log reports microseconds.
+const runs = [
+  { date: 'Aug 8', change: 'First working int8 model', ms: 19967, label: 'First run' },
+  { date: 'Aug 8', change: 'VFPU matrix multiplication for the dense layers', ms: 15720 },
+  { date: 'Aug 9', change: 'Blocked convolution and fused swish', ms: 10420 },
+  { date: 'Aug 9', change: 'Restructure depthwise convolution and pooling', ms: 8233 },
+  { date: 'Aug 9', change: 'Move the FFT to the VFPU', ms: 7663 },
+  { date: 'Aug 12', change: 'Keep all weights in RAM', ms: 6456, label: 'Weights in RAM' },
+  { date: 'Aug 15', change: 'Fold padding into convolution and specialize constant powers', ms: 5956 },
+  { date: 'Aug 23', change: '500-species preset, original frontend', ms: 5617 },
+  { date: 'Aug 23', change: 'Read strided windows and skip empty mel bands', ms: 4865 },
+  { date: 'Aug 26', change: 'Use a smaller FFT for the low-frequency bands', ms: 4668 },
+  { date: 'Aug 27', change: 'Switch to FP32', ms: 4296 },
+  { date: 'Aug 27', change: 'Pack convolution weights at compile time', ms: 3760 },
+  { date: 'Sep 3', change: 'Fuse convolution outputs, skip 1×1 input copies and tile depthwise kernels', ms: 2088.2, label: 'Fused kernels' },
+];
+const x = (i: number) => 2 + (96 * i) / (runs.length - 1);
+const y = (ms: number) => 100 * (1 - ms / 24000);
+const points = runs.map((run, i) => `${x(i)},${y(run.ms)}`).join(' ');
+const seconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
+---
+<figure class="timeline">
+  <figcaption>Inference time for three seconds of birdsong</figcaption>
+  <div class="plot">
+    <svg width="100%" height="220" role="img" aria-label="PSP inference time fell from 19.967 seconds to 2.0882 seconds. The final kernel optimizations took it below the three-second target.">
+      <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+        {[0, 10000, 20000].map(ms => <line x1="0" x2="100" y1={y(ms)} y2={y(ms)} class="grid" />)}
+        <line x1="0" x2="100" y1={y(3000)} y2={y(3000)} class="target" />
+        <polyline points={points} />
+      </svg>
+      {runs.map((run, i) => <circle cx={x(i) + '%'} cy={y(run.ms) + '%'} r={run.label ? 4.5 : 3}>
+        <title>{run.date} · {run.change} · {run.ms.toLocaleString('en-US')} ms</title>
+      </circle>)}
+      {runs.map((run, i) => run.label && <text x={x(i) + '%'} y={y(run.ms) + '%'} dy={i === runs.length - 1 ? 17 : -12}
+        text-anchor={i === 0 ? 'start' : i === runs.length - 1 ? 'end' : 'middle'}>
+        {run.label} · {seconds(run.ms)}
+      </text>)}
+      <text class="target-label" x="2%" y={y(3000) + '%'} dy="-6">3 s real-time target</text>
+    </svg>
+    {[0, 10000, 20000].map(ms => <span class="tick" style={`top: ${y(ms)}%`}>{ms / 1000} s</span>)}
+  </div>
+  <div class="dates" aria-hidden="true"><span>Aug 8</span><span>Successive builds</span><span>Sep 3</span></div>
+  <details>
+    <summary>Timings for all {runs.length} builds</summary>
+    <table>
+      <thead><tr><th>Date</th><th>Build</th><th>Time per clip</th></tr></thead>
+      <tbody>{runs.map(run => <tr><td>{run.date}</td><td>{run.change}</td><td>{run.ms.toLocaleString('en-US')} ms</td></tr>)}</tbody>
+    </table>
+    <p>The early runs used all 6,522 classes. From August 23 the benchmark used the regional preset and a new cardinal recording.</p>
+  </details>
+</figure>
+
+<style>
+  .timeline { margin: 1.4rem 0; padding: clamp(.75rem, 2vw, 1.4rem); border: 1px solid var(--rule); border-radius: 8px; color: var(--fg); font-family: var(--serif); }
+  figcaption { font: 600 1.35rem/1.25 var(--ui); }
+  .plot { position: relative; margin: .4rem .3rem 0 2.3rem; }
+  svg { display: block; overflow: visible; }
+  .grid, .target, polyline { vector-effect: non-scaling-stroke; }
+  .grid { stroke: var(--figgrid); }
+  .target { stroke: var(--c2t); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  polyline { fill: none; stroke: var(--c1t); stroke-width: 2.5; stroke-linejoin: round; }
+  circle { fill: var(--c1t); stroke: var(--bg); stroke-width: 1.5; }
+  text { font: 600 .85rem var(--serif); fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .target-label { fill: var(--c2t); }
+  .tick { position: absolute; right: calc(100% + .4rem); transform: translateY(-50%); white-space: nowrap; }
+  .tick, .dates { font-size: .82rem; color: var(--muted); }
+  .dates { display: flex; justify-content: space-between; margin: .5rem .3rem 0 2.3rem; }
+  details { margin-top: .9rem; border-top: 1px solid var(--rule); padding-top: .6rem; }
+  summary { cursor: pointer; color: var(--link); }
+  table { width: 100%; margin-top: .6rem; font: inherit; font-size: .92rem; border-collapse: collapse; }
+  th, td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--rule); }
+  td:first-child, td:last-child { white-space: nowrap; }
+  td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  p { font-size: .9rem; color: var(--muted); }
+</style>

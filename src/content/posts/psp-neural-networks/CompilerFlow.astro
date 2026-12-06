@@ -1,0 +1,110 @@
+---
+const repo = 'https://github.com/saifk00/psp-ml/blob/db96fcac4d66b461e066528ed73861d040a16917/';
+const compiler = repo + 'toolchain/psp-tc/src/';
+const app = repo + 'apps/pspbird/';
+---
+<figure class="compiler-flow">
+  <figcaption>From a BirdNET model to a PSP app</figcaption>
+
+  <div class="graphs">
+    <div class="graph model">
+      <strong>Model graph</strong>
+      <svg viewBox="0 0 240 66" role="img" aria-label="One part of the TFLite graph. The input x feeds both Logistic and Mul. Mul multiplies x by the output of Logistic.">
+        <g class="edges">
+          <path d="M21 39H38V19H55 M38 39v12h104 M126 19h40v16 M195 50h27"/>
+          <path d="m51 15 4 4-4 4 m87 24 4 4-4 4 m24-24 4 4 4-4 m48 11 4 4-4 4"/>
+        </g>
+        <rect x="57" y="5" width="68" height="27" rx="5"/>
+        <rect x="144" y="37" width="50" height="26" rx="5"/>
+        <text x="91" y="23">LOGISTIC</text><text x="169" y="54">MUL</text>
+        <text class="tensor" x="12" y="43">x</text><text class="tensor" x="232" y="54">y</text>
+      </svg>
+      <code>model.tflite</code>
+    </div>
+    <div class="compile">
+      <a href={compiler + 'lib.rs#L31'}><code>psp-tc</code></a>
+      <span aria-hidden="true">→</span>
+    </div>
+    <div class="graph kernels">
+      <strong>Kernel graph</strong>
+      <svg viewBox="0 0 240 66" role="img" aria-label="The same computation becomes one Swish kernel from x to y.">
+        <g class="edges"><path d="M38 33h37 m-4-4 4 4-4 4 M162 33h38 m-4-4 4 4-4 4"/></g>
+        <rect x="77" y="18" width="83" height="30" rx="5"/>
+        <text x="118.5" y="38">Swish</text>
+        <text class="tensor" x="28" y="37">x</text><text class="tensor" x="210" y="37">y</text>
+      </svg>
+      <a href={compiler + 'codegen/lower.rs#L720'}><code>KernelCall::Swish</code></a>
+    </div>
+  </div>
+
+  <div class="emit"><span aria-hidden="true">↓</span> Emit code and weights</div>
+  <div class="lanes">
+    <div class="lane program">
+      <a class="file" href={compiler + 'codegen/render.rs#L104'}><code>generated.rs</code></a>
+      <span class="arrow" aria-hidden="true">↓</span>
+      <strong>PSPBird device program</strong>
+      <a href={app + 'device/src/psp_bird.rs#L130'}><code>backbone::forward</code></a>
+      <span class="arrow" aria-hidden="true">↓</span>
+      <a href={app + 'host/build.rs#L19'}><code>cargo +nightly psp</code></a>
+      <small>Cross-compile Rust and package the app</small>
+      <span class="arrow" aria-hidden="true">↓</span>
+      <a class="file" href={app + 'host/src/main.rs#L23'}><code>EBOOT.PBP</code></a>
+    </div>
+    <div class="lane data">
+      <a class="file" href={compiler + 'lib.rs#L98'}><code>weights.bin</code></a>
+      <div class="copy"><span>Copy alongside the executable</span></div>
+      <a class="file" href={app + 'host/src/main.rs#L24'}><code>weights.bin</code></a>
+    </div>
+  </div>
+  <div class="join" aria-hidden="true"></div>
+  <div class="device">
+    <svg viewBox="0 0 100 44" width="80" height="36" aria-hidden="true">
+      <path d="M16 4Q6 4 4 14L3 29Q4 38 15 40H85Q96 38 97 29L96 14Q94 4 84 4Z"/>
+      <rect x="24" y="8" width="52" height="27" rx="2"/>
+      <path d="M9 18h10m-5-5v10"/>
+      <g><circle cx="86" cy="13" r="1.2"/><circle cx="91" cy="18" r="1.2"/><circle cx="81" cy="18" r="1.2"/><circle cx="86" cy="23" r="1.2"/></g>
+    </svg>
+    <span><strong>Run on the PSP</strong><small>Launch <code>EBOOT.PBP</code> from the Memory Stick. PSPBird loads its weights there.</small></span>
+  </div>
+</figure>
+
+<style>
+  .compiler-flow { container-type: inline-size; margin: 1.5rem 0; padding: clamp(.75rem, 2vw, 1.35rem); border: 1px solid var(--rule); border-radius: 8px; font-family: var(--serif); }
+  figcaption { margin-bottom: 1rem; font: 600 1.4rem/1.2 var(--ui); }
+  .compiler-flow code { background: transparent; padding: 0; color: inherit; font: .85em/1.3 var(--mono); overflow-wrap: anywhere; }
+  .compiler-flow a { color: var(--link); text-underline-offset: .16em; }
+  .graphs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+  .graph { padding: .55rem; border-radius: 5px; text-align: center; }
+  .model { background: var(--c1f); color: var(--c1t); }
+  .kernels { background: var(--c2f); color: var(--c2t); }
+  .graph svg { width: 100%; max-width: 15.5rem; height: auto; display: block; margin: .2rem auto; }
+  .graph rect { fill: var(--bg); stroke: currentColor; }
+  .edges, .device svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .graph text { text-anchor: middle; font: 12px var(--mono); fill: currentColor; }
+  .graph .tensor { font: italic 16px var(--serif); }
+  .compile, .emit, .lane { text-align: center; }
+  .compile { padding: .3rem .6rem; }
+  .compile span { display: block; color: var(--muted); font-size: 1.4rem; line-height: 1; }
+  .emit { margin: .4rem 0; color: var(--muted); font-size: .9rem; }
+  .emit span { margin-right: .2rem; }
+  .lanes { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .lane { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: .7rem .4rem; border-top: 2px solid var(--figln); background: var(--panel); line-height: 1.3; }
+  .program { border-color: var(--c1t); }
+  .data { border-color: var(--c2t); }
+  .file { padding: .18rem .55rem; border: 1px solid var(--figln); border-radius: 3px; background: var(--bg); }
+  .arrow { color: var(--muted); line-height: 1.4; }
+  .copy { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .45rem; padding: .35rem 0; }
+  .copy::before, .copy::after { content: ''; flex: 1; border-left: 1px dashed var(--figln); }
+  small, .copy span { display: block; font-size: .9rem; color: var(--muted); }
+  .join { width: 50%; height: .65rem; border: 1px solid var(--figln); border-top: 0; margin: 0 auto .65rem; position: relative; }
+  .join::after { content: ''; position: absolute; left: 50%; top: 100%; height: .65rem; border-left: 1px solid var(--figln); }
+  .device { display: flex; align-items: center; justify-content: center; gap: .75rem; padding: .6rem; background: var(--c3f); border-radius: 4px; }
+  .device svg { flex-shrink: 0; color: var(--c3t); }
+  @container (max-width: 30rem) {
+    .graphs { grid-template-columns: minmax(0, 1fr); }
+    .compile { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+    .compile span { transform: rotate(90deg); }
+    .lanes { gap: .35rem; }
+    .device svg { width: 3.5rem; }
+  }
+</style>
