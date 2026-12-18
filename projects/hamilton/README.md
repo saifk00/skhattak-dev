@@ -11,7 +11,7 @@ Comment out the hamilton() entry in astro.config.mjs and rebuild to remove the l
 
 ## Maintenance
 
-- The integration adds a build flag for ArchiveList, serves the package in development and copies verified files after a static build. The site directory is the entire public payload. Everything in this repository is public.
+- The integration adds a build flag for ArchiveList, serves the package in development and copies verified files after a static build. The site directory contains the checked inputs. The build writes optimized views into dist. Everything in this repository is public.
 - Edit HTML, CSS or browser scripts within site. Keep links under the project prefix. After reviewing the files run `node projects/hamilton/manifest.mjs` to update the integrity inventory. Commit the inventory and the matching files together.
 - Run `npm run build`, then `npm run preview`. Check the homepage, a journal article, the opening recording, monthly chart, migration controls, library, timeline, map and Similar calls. Run the Pages emulator against dist to test the response headers.
 - Deploy a complete snapshot together. The numeric file IDs in the detection indexes, audio catalogue and sound map must come from the same export. Raw embeddings and the source database stay outside the website.
@@ -27,3 +27,12 @@ The worker reads a small index and fetches compressed blocks on demand. Each .bi
 - echo blocks cover groups of 64 source files. A seed table stores delta positions, top labels and counts with widths 4, 2, 1. It precedes sparse reviewed example indexes (1 byte) and cosine scores in hundred-thousandths minus 50,000 (2 bytes). The worker excludes same-date results. Comparisons cover 60 reviewed examples. The map’s three nearest matches are calculated separately within the 9,940-point sample.
 
 Serving requires modern browser support for workers and DecompressionStream. An unavailable source recording can still be opened through the archive link.
+
+
+## Performance checks
+
+Run `node --test projects/hamilton/library.test.mjs` from the repository root. The tests use local data and Node built-ins.
+
+- `prepare.mjs` computes the day profiles and compact map card, and splits the audio levels into a separate timeline download. The original map still supplies the coordinates and neighbour scores in Explorer.
+- Species spanning multiple blocks get a default calendar and the first 128 hits at build time. The worker uses the same `library.mjs` filter and ranking code for custom filters and deeper pages. Sorting is stable across blocks, including tied timestamps.
+- `query-worker.js` shares in-flight reads, caps the decompressed block cache at 12 MiB and eight entries, and retains the last decoded week for nearby timeline selections. The cache cap excludes active queries and decoded results.
