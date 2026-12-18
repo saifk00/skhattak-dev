@@ -11,6 +11,12 @@ const entries = (await getCollection(collection, ({ data }) => !data.draft))
 const formatDate = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 ---
 <ul>
+  {collection === "projects" && import.meta.env.HAMILTON_ENABLED && (
+    <li>
+      <a href="/projects/hamilton/">A Year in the Forest</a>
+      <time datetime="2026">2026</time>
+    </li>
+  )}
   {entries.map(({ id, data }) => (
     <li>
       <a href={`/${collection}/${id.split('/')[0]}/`}>{data.title}</a>

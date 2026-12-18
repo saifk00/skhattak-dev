@@ -1,3 +1,4 @@
+import hamilton from './projects/hamilton/integration.mjs';
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import react from '@astrojs/react';
@@ -6,7 +7,10 @@ import rehypeKatex from 'rehype-katex';
 
 export default defineConfig({
   site: 'https://skhattak.dev',
-  integrations: [mdx(), react()],
+  integrations: [
+    mdx(), react(),
+    hamilton(),
+  ],
   markdown: {
     remarkPlugins: [remarkMath],
     rehypePlugins: [rehypeKatex],

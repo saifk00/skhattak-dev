@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore recordings from McMaster Forest by date, species and sound."><meta name="theme-color" content="#201b26"><title>Explore · A Year in the Forest · 2026 · skhattak.dev</title><script src="/projects/hamilton/assets/preload.js"></script>
+<link rel="stylesheet" href="/projects/hamilton/assets/style.css">
+<script defer src="/projects/hamilton/assets/archive.js"></script><script defer src="/projects/hamilton/assets/explorer.js"></script>
+<script defer src="/projects/hamilton/assets/player.js"></script>
+<script defer src="/projects/hamilton/assets/range.js"></script>
+<script defer src="/projects/hamilton/assets/echo.js"></script>
+<link rel="stylesheet" href="/projects/hamilton/assets/atmosphere.css">
+<script defer src="/projects/hamilton/assets/index.js"></script>
+<script defer src="/projects/hamilton/assets/soundmap.js"></script>
+<script defer src="/projects/hamilton/assets/tools.js"></script>
+<link rel="stylesheet" href="/projects/hamilton/assets/forest.css"><style>@font-face{font-family:Newsreader Variable;font-style:normal;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-vietnamese-wght-normal.Czsa-EzN.woff2) format("woff2-variations");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}@font-face{font-family:Newsreader Variable;font-style:normal;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-latin-ext-wght-normal.C-3rgBeH.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:Newsreader Variable;font-style:normal;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-latin-wght-normal.CCVVNp6i.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Newsreader Variable;font-style:italic;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-vietnamese-wght-italic.xAqemagA.woff2) format("woff2-variations");unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}@font-face{font-family:Newsreader Variable;font-style:italic;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-latin-ext-wght-italic.DFS986qL.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}@font-face{font-family:Newsreader Variable;font-style:italic;font-display:swap;font-weight:200 800;src:url(/projects/hamilton/assets/newsreader-latin-wght-italic.Bxi8ein9.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Martian Narrow;src:url(/projects/hamilton/assets/martian-mono-latin-standard-normal.woff2) format("woff2");font-weight:100 800;font-stretch:87.5%;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}@font-face{font-family:Martian Narrow;src:url(/projects/hamilton/assets/martian-mono-latin-ext-standard-normal.woff2) format("woff2");font-weight:100 800;font-stretch:87.5%;font-style:normal;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}:root{--serif: "Newsreader Variable", Georgia, serif;--mono: "Martian Narrow", ui-monospace, monospace;--ui: var(--serif);--display: var(--serif);--display-weight: 500;--display-track: -.012em;--display-scale: 1.12;--display-leading: 1.07;--title: var(--serif);--title-weight: 500;--title-track: 0;--title-scale: 1.1;--micro: var(--serif);--micro-size: .8rem;--micro-track: .03em;--body-size: 17.5px}
+body.lagoon{--gold: #d4be8a;--parchment: #f3e9d5;--fine-rule: #b699694b;--screen-inset: clamp(1.4rem, 5.3vw, 6rem);padding:0;background:#131119;color:var(--parchment)}.lagoon :focus-visible{outline:2px solid #ffe9b3;outline-offset:5px}.site-nav,.site-mark{display:flex;align-items:center}.masthead{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;margin-inline:var(--screen-inset);padding-block:clamp(1.4rem,4.5vh,3rem);font-family:var(--serif);border-bottom:1px solid var(--fine-rule)}.masthead a{border:0;color:inherit}.masthead a:hover{color:#ffe4a4}.masthead .site-nav{margin-left:auto}.site-mark{gap:.8rem;font-size:1.25rem;letter-spacing:.045em}.north-star{position:relative;display:inline-grid;place-items:center;width:25px;height:30px;color:var(--gold)}.north-star:before,.north-star:after{content:"";position:absolute;background:currentColor;width:100%;height:100%;clip-path:polygon(50% 0,58% 40%,100% 50%,58% 56%,50% 100%,43% 58%,0 50%,42% 43%)}.north-star:after{transform:rotate(45deg) scale(.6)}.github-link{font:.875rem/1.3 var(--serif);letter-spacing:.11em;text-transform:uppercase}.github-link span{color:var(--gold);margin-inline-start:.2rem}.site-nav{flex-wrap:wrap;gap:clamp(1.4rem,3.8vw,4rem)}.site-nav a{display:inline-flex;align-items:center;gap:.65rem;padding-block:.35rem;font:small-caps 1.45rem/1.2 var(--serif);letter-spacing:.055em}.site-nav a:before{content:"";width:7px;height:7px;border:1px solid var(--gold);box-shadow:inset 0 0 0 1px #19141a;transform:rotate(45deg)}.site-nav a:is(:hover,:focus-visible,[aria-current]):before{background:#f5dd9b}@media(max-width:650px){.masthead:has(.site-nav){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem;padding-bottom:.65rem}.masthead .site-nav{grid-area:2 / 1 / auto / -1;margin-left:0;column-gap:clamp(.55rem,2.7vw,1.3rem)}.masthead .github-link{grid-area:1 / 2;justify-self:end}.site-nav{gap:1.5rem}.site-nav a{font-size:1.22rem;gap:.5rem}}@media(max-width:360px){.site-mark{font-size:1.05rem;gap:.35rem}.north-star{width:18px}.github-link{font-size:.75rem}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head> <body class="lagoon" data-server="yes" data-page="explorer"> <a class="skip-link" href="#project">Skip to project</a> <header class="masthead"> <a class="site-mark" href="/"><i class="north-star" aria-hidden="true"></i>skhattak.dev</a> <nav class="site-nav" aria-label="Main"> <a href="/#journal">Journal</a><a href="/#projects" aria-current="location">Projects</a><a href="/#about">About</a> </nav> <a class="github-link" href="https://github.com/saifk00">GitHub <span>↗</span></a> </header> <div id="project" tabindex="-1"> <nav class="folio" aria-label="Hamilton project"> <a href="/#projects">← Projects</a> <a href="/projects/hamilton/">The year</a> <a href="/projects/hamilton/explore/" aria-current="page">Explore <span aria-hidden="true">→</span></a> </nav>
+<main>
+<nav class="toolRail" aria-label="Explore recordings"><div class="wrap">
+<a href="#map">Sound map</a><a href="#window">Timeline</a><a href="#library">Bird library</a>
+</div></nav>
+<section class="wrap" id="map" aria-labelledby="mapTitle">
+<div class="mapTop"><div><h1 id="mapTitle">Sound <em>map</em></h1><p>Each dot is three seconds from our 2026 sample. Similar calls tend to gather together.</p></div>
+<div class="colorBy"><label for="colorBy">Colour by</label><select id="colorBy"><option value="bird">BirdNET label</option><option value="hour">Time of day</option><option value="month">Month</option></select></div></div>
+<div id="mapState" role="status">Gathering the recordings…</div>
+<div id="soundSpace" hidden>
+<div class="mapBody">
+<div class="field">
+<div class="mapStage">
+<canvas id="cloud" tabindex="0" aria-label="3D map of bird calls. Arrow keys rotate, plus and minus zoom. Use the bird list to visit a group and the recording controls to hear calls."></canvas>
+<div id="mapTip" hidden></div>
+<div class="fieldTools">
+<button id="turn" aria-pressed="false" title="Rotate automatically" aria-label="Rotate automatically">↻</button>
+<button id="zoomPlus" aria-label="Zoom in">+</button><button id="zoomMinus" aria-label="Zoom out">−</button>
+<button id="homeView">Reset view</button>
+</div>
+<div id="scaleKey" hidden></div>
+<div id="mapHelp">Drag to rotate · Pick a dot to listen</div>
+</div>
+<div id="mapLabels" role="group" aria-label="Focus on a bird"></div>
+</div>
+<aside id="inspector">
+<div class="spread"><span class="eyebrow">Selected call</span><button id="nextCall">Another call ↝</button></div>
+<div id="mapSelected" aria-live="polite"><h2 id="mapName"></h2><div id="mapStamp"></div></div>
+<button id="hearPoint"><span></span>Play 3 seconds</button>
+<img id="mapPreview" hidden alt="Spectrogram of the selected three seconds"><p id="mapHint"></p>
+<div class="neighborTitle">Closest calls on other dates</div>
+<div id="nearby"></div>
+<div class="detailActions"><button id="mapEcho">Find similar calls →</button><button id="mapLibrary">Open bird library →</button></div>
+</aside>
+</div>
+<div class="mapFinding"><div><span class="eyebrow">A closer listen</span><h2>Where the labels mix</h2></div>
+<div><p id="cardinalFact"></p></div></div>
+<div class="pairStudy">
+<div><div class="pairOptions" role="group" aria-label="Choose a comparison"><button aria-pressed="true">The whistle</button><button aria-pressed="false">The trill</button></div>
+<p id="pairText"></p>
+<div class="pairOptions"><button id="bothCalls">▶ Play both</button><button id="outlier">Show on map ↑</button></div></div>
+<div id="pairAudio"></div></div>
+<details class="more"><summary>What the dots and scores mean</summary>
+<p>On a trackpad, scroll with two fingers to rotate and pinch to zoom. Safari also supports twisting to rotate. On a touchscreen, drag with one finger to rotate. Use two fingers to pan and pinch to zoom. With a mouse, hold Shift as you drag to pan. A bird name takes you into its group. Reset view returns to the whole sample.</p>
+<p id="projectionScope"></p>
+<p>BirdNET represents each clip with 1,280 numbers. <a href="https://umap-learn.readthedocs.io/en/latest/parameters.html" target="_blank" rel="noopener">UMAP</a> uses cosine distance to place the clips in three dimensions. It sees the numbers alone. The colours come afterwards. Nearby points can share a call, another animal or background noise. The space between distant groups has no reliable scale. When you zoom in, fine lines connect the selected clip to its three closest matches.</p>
+<p>Each match score here is cosine similarity in the original vectors. Higher is closer. We search the other dates in this sample. The three closest calls may differ from the nearest dots after projection. Use Similar calls to search the wider archive.</p>
+<p id="mapCheck"></p>
+</details>
+</div>
+</section>
+<section class="wrap section" id="window" hidden>
+<div class="eyebrow" id="period">Recording timeline</div>
+<h1>Listen anywhere</h1>
+<div class="pickTime"><p class="lead">Drag to listen. Blank stretches have no complete recorded minutes.</p>
+<button id="sample" disabled>▶ Surprise me with a bird</button></div>
+<div id="atlasSlot"></div>
+<div id="panorama" class="tape"><canvas></canvas></div>
+<div class="spread tapeScale" id="rangeAxis"></div>
+<div class="spread" id="rangeBar"><output id="bounds"></output><div><button id="zoomIn">Zoom in</button><button id="zoomOut">All dates</button><button id="listenFrom">▶ Listen</button></div></div>
+<div id="breakdown"></div>
+</section>
+<section class="wrap section" id="library" hidden>
+<div class="eyebrow">Recording library</div>
+<div class="spread heading"><div><div class="eyebrow">January – December 2026</div><h1>Find a bird</h1></div><span id="count"></span></div>
+<div class="tools">
+<input type="search" id="search" aria-label="Search common or scientific names" placeholder="Search common or scientific names">
+<label>Score ≥ <select id="threshold"></select></label>
+<select id="geo" aria-label="Geographic filter"><option value="any">All ranges</option><option value="local">Expected here</option><option value="rare">Outside range</option><option value="unknown">No range model</option></select>
+<label><input type="checkbox" id="rank"> Rank 1 only</label>
+<button id="reset">Reset</button>
+</div>
+<div class="librarygrid">
+<div id="names" aria-label="Matching labels"></div>
+<div id="focus">
+<div class="spread heading"><div><h3 id="species"></h3><em id="sci"></em></div><button id="clear" hidden>Clear time filter ×</button></div>
+<p id="fact"></p>
+<div id="calendar"></div>
+<div class="spread caption"><span id="first"></span><span>Active minutes · select a day</span><span id="last"></span></div>
+<div class="spread sort"><span id="matches"></span><select id="sort" aria-label="Order recordings"><option value="best">Highest score</option><option value="new">Newest first</option><option value="old">Oldest first</option></select></div>
+<div id="clips"></div>
+<button id="more">More recordings ↓</button>
+</div>
+</div>
+<div id="empty" hidden>No matches. Try a lower score or a different name.</div>
+</section>
+<section hidden id="echoes" class="wrap section">
+<div class="eyebrow">Listening experiment &nbsp; / &nbsp; Sound similarity</div>
+<h1>Similar calls</h1>
+<p class="lead">The presets come from autumn recordings. Choose a clip on the sound map or in the bird library to start from another date.</p>
+<div class="echoTools spread">
+<label>Start with <select id="echoPreset"></select></label>
+
+<div class="switch" role="group" aria-label="Limit similar calls"><button id="echoAny" aria-pressed="true">All birds</button><button id="echoOther" aria-pressed="false">Different label</button></div>
+</div>
+<p id="echoHint"></p>
+<div id="echoNote" role="status"></div>
+<div id="echoResults" hidden>
+<div class="echoDuo">
+<button id="echoSeed"></button><div class="echoCentre"><div id="echoScore"></div><button id="echoPair">▶ Play both</button></div><button id="echoMatch"></button>
+</div>
+<div id="echoPlot" role="group" aria-label="Closest sound on each date"></div>
+<div id="echoDates" class="spread caption"></div>
+<div class="echoNav spread">
+<div><button id="echoPrev" aria-label="Previous matching day">←</button><button id="echoNext" aria-label="Next matching day">→</button></div>
+<button id="echoBest">Closest day</button><button id="echoFollow">Follow this match →</button>
+</div>
+</div>
+<details class="more"><summary>How does the search work?</summary>
+<p>We listened to the clips in the review set and checked their spectrograms for calls that stand out above the background. The search shows the closest reviewed clip on each other day with a similarity of at least 0.50. A gap can mean we didn’t review that date or no clip passed the cutoff.</p>
+<p>Each spectrogram spans three seconds, with pitch rising from 0 to 10 kHz. Brightness is scaled separately for each clip. Listening copies have reduced rumble and steady background noise, short fades and adjusted playback levels. The scores use the original recordings.</p>
+<p id="echoCoverage"></p>
+<p>BirdNET turns three seconds of sound into 1,280 numbers called an embedding. We compare the direction of these vectors. A cosine similarity of 1 means the directions match exactly. Higher dots sound more alike to the model.</p>
+<p>Only full, playable windows with a bird score of at least 0.65 qualify. We show the strongest bird label on each clip. “Different label” excludes clips with the same top bird label. Background sounds and overlapping voices can shape the result. Similarity cannot establish species or individual identity.</p>
+<p>Choose “Similar” beside an eligible clip in the <a href="#library">recording library</a> to start your own search. Library starting clips can be unreviewed.</p>
+</details>
+</section>
+</main>
+<div class="wrap sourceCredit">Recordings by <a href="https://archive.org/details/hamiltonbioacousticsfieldrecordings">Hamilton Naturalists’ Club ↗</a></div>
+<footer class="wrap">
+<details><summary>How to read the archive</summary>
+<p>These are BirdNET+ v3 labels from station HNCSW7, not confirmed sightings. Each three-second window can have multiple labels. An active minute contains one or more matching windows. The clock is the recorder’s local time. </p>
+<p>The library starts at a minimum score of 0.65. “Expected here” requires a weekly geographic score of at least 0.03. Missing geographic predictions have their own filter. Featured audio is adjusted in level with low rumble reduced. </p>
+<p>Library clips stream from the Internet Archive. Compressed audio can introduce small timing differences. Archive size sums source FLAC bytes for completed files. Timelines use recorder time, which may differ from civil time. The timeline smooths full-minute RMS levels. Stripes mark missing levels. Random listening draws a 15-second clip around a bird match at 0.80 or higher. All recordings include surrounding sounds.</p>
+</details>
+<div class="spread"><span id="updated"></span><nav><a href="/projects/hamilton/">A Year in the Forest</a><a href="https://archive.org/details/hamiltonbioacousticsfieldrecordings">Source archive ↗</a><a href="#top">Top ↑</a></nav></div>
+</footer>
+<div hidden id="dock"><div class="wrap spread"><div><strong id="playing"></strong><small id="now"></small></div><audio id="stream" preload="none"></audio><input id="streamSeek" type="range" min="0" step="0.1" value="0" aria-label="Position within recording"><button id="pauseStream">Pause</button><button id="replay">Replay</button><a id="source" target="_blank" rel="noopener">Source ↗</a><button id="close" aria-label="Close player">×</button></div></div>
+ </div> </body> </html>

@@ -1,0 +1,308 @@
+/* Site typography, paper and brass rules. The dark views share a plum ground. */
+body.lagoon {
+  --serif: 'Newsreader Variable', Georgia, serif;
+  --sans: var(--serif);
+  --mono: 'Martian Narrow', monospace;
+  --paper: #f1eadb;
+  --ink: #292329;
+  --night: #201b26;
+  --moon: #f0d191;
+  --chalk: #f6ebd4;
+  --mist: #d1c6bc;
+  --muted: #635754;
+  --teal: #325851;
+  --fine: 1px solid #c5a56a4a;
+  --line: #b8a58880;
+  --panel: #2b2531;
+  --mint: #a7d6c0;
+  font: 18px/1.52 var(--serif);
+}
+.lagoon .masthead {
+  height:auto; min-height:0; padding-block:22px; margin:auto;
+  width:min(1180px,90%); color:var(--chalk);
+}
+.masthead a,.folio a {text-decoration:none}
+.masthead nav {color:inherit;font-weight:400}
+.lagoon #project {max-width:1180px;width:90%;margin:auto auto 70px;background:var(--night)}
+.lagoon.journal #project {background:var(--paper);color:var(--ink)}
+#project .wrap {width:88%;max-width:1040px}
+.lagoon .folio {
+  display:flex;align-items:center;gap:32px;padding:16px 0;
+  font: 16px/1.45 var(--serif);color:var(--parchment);background:#131119
+}
+.folio a:first-child {margin-right:auto;color:var(--gold)}
+.folio a:hover,.folio a[aria-current],.folio span {color:var(--moon)}
+.lagoon :is(.label,.eyebrow),.lagoon #atlas .eyebrow,.tally span {
+  font: 450 10px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase
+}
+.lagoon :is(.stamp,.scale,#freq,#time,#yearAxis,.score,.axis,#elapsed,.time) {font:11px/1.5 var(--mono)}
+.lagoon :is(h1,h2,h3,.extent) {font-family:var(--serif);letter-spacing:-.028em}
+.lagoon :is(.hero,#hero,.banner) {--inksky:var(--night);border-block:var(--fine)}
+#project .hero {margin-top:0;--depth:clamp(390px,36vw,486px)}
+#project .hero>.wrap {padding:45px 0;min-height:var(--depth)}
+#project .hero h1 {font:500 clamp(60px,6.6vw,88px)/.96 var(--serif);letter-spacing:-.035em;margin:26px 0 18px}
+#project .hero h1 em {color:var(--moon);letter-spacing:-.036em}
+/* Keep the two-tone treatment on the cover alone, including after chapter changes. */
+#project :is(h1,h2,h3,.extent):not(.hero h1) em {
+  color:inherit;
+  font:inherit;
+  letter-spacing:inherit;
+}
+#project .hero p {font:20px/1.4 var(--serif);color:var(--parchment);max-width:min(43%,385px)}
+#project .hero .label,.lagoon .banner .eyebrow,.lagoon #hero .eyebrow {color:var(--moon)}
+.lagoon .woodland:after {
+  background:linear-gradient(90deg,#201b26 1%,#201b26de 22%,#201b2688 42%,transparent 66%),
+             linear-gradient(0deg,#201b2680,transparent 32%);
+}
+.lagoon .audition {margin-top:24px;font:500 18px/1.2 var(--serif)}
+.lagoon .audition i {width:42px;height:42px;border-color:var(--moon);background:var(--moon);color:var(--night)}
+.lagoon .audition:hover i {background:#fff3d5}
+.lagoon .ambience {font:14px var(--serif);color:#fff3dc;right:4%;text-shadow:0 1px 3px black}
+.tally {display:grid;grid-template-columns:repeat(2,1fr);background:#211c26;color:var(--parchment);padding:24px 4%;border-block:1px solid var(--gold)}
+.tally div {display:grid;grid-template-rows:auto 1fr;text-align:center;gap:6px}
+.tally div+div {border-left:var(--fine)}
+.tally strong {font:400 clamp(30px,3.1vw,43px)/1 var(--serif);font-variant-numeric:tabular-nums}
+.tally span {color:var(--gold);text-wrap:balance}
+.journal .story {padding:65px 0;grid-template-columns:.85fr 1.45fr;gap:5%}
+.journal .story h2,.journal #year h2,.journal .contents h2 {font-size:clamp(40px,4.1vw,58px);margin:16px 0}
+.journal .story p,.journal .contents p,.journal .contentsTitle span {color:#514544;font:19px/1.5 var(--serif)}
+.journal .player,.lagoon .reel,.lagoon .cover {border-radius:0;box-shadow:none;background:var(--night)}
+.journal .toDawn {font-size:17px}
+.journal #year,.journal .mapCall {background:#241f2a;color:var(--chalk)}
+.journal #year {padding:56px 0}
+#year #yearFinding {color:var(--parchment)}
+#year #voices button {border-radius:2px;font:16px/1.4 var(--serif)}
+#year .yearDetail {border-color:var(--gold)}
+.journal .covers {gap:4%}
+.journal .contents {border:0;padding:54px 0 48px}
+.journal .contents h3 {font-size:30px}
+/* Keep the cloud in its own column so its aspect ratio is independent of the copy. */
+.journal .mapCall {
+  display:grid;grid-template-columns:42% 58%;align-items:center;
+  padding:0 2% 0 5%;border-radius:0;
+  background:radial-gradient(ellipse at 72% 50%,#342937,transparent 60%),#201b26
+}
+.journal .mapCall canvas {
+  grid-column:2;grid-row:1;position:static;width:100%;height:auto;aspect-ratio:1.52;
+  z-index:auto;pointer-events:none
+}
+.journal .mapCall>div {grid-column:1;grid-row:1;padding:32px 0}
+.journal .mapCall h3 {font-size:clamp(34px,3.6vw,50px);line-height:1.1;margin:18px 0 12px}
+.journal .mapCall h3 span {font-size:.76em;color:var(--moon)}
+.journal .mapCall p {color:var(--mist);max-width:17em;margin:0}
+.journal .mapTotals {font:11px/1.6 var(--mono);color:var(--moon);margin-top:22px}
+.journal .mapTotals:empty {visibility:hidden;min-height:1.6em}
+.journal .mapCall.noMap {display:block}
+.journal .noMap .mapTotals {display:none}
+@media(max-width:760px){
+  .journal .mapCall {display:block;padding:8px 6% 28px;background-position:center top}
+  .journal .mapCall canvas {max-height:330px}
+  .journal .mapCall>div {padding:12px 0 0}
+  .journal .mapCall h3 {margin:12px 0 8px}
+  .journal .mapTotals {margin-top:14px}
+}
+.journal #methods {padding:32px 0;font-size:17px;border:0}
+.journal footer.row {border-color:var(--line);font-size:16px;padding-block:24px}
+.journal .tally {border-bottom:var(--fine)}
+.journal .recordingIndex {border-bottom:1px solid var(--gold)}
+.journal #atlas {--atlas-height:290px}
+.journal #atlas .extent {display:none}
+.journal #atlas .overview {padding-block:36px}
+.journal #atlas .measure {margin:8px 0 20px}
+@media(max-width:500px){
+  .journal #atlas .overview {padding-block:22px}
+}
+.journal :is(#stories,#contents,#methods,footer) :focus-visible {outline-color:#905227}
+.lagoon :is(.toolRail,.noteRail) {font:17px/1.4 var(--serif);background:var(--night)}
+.lagoon .toolRail>.wrap {font-size:17px}
+.lagoon .noteRail small {color:var(--gold);font:11px var(--mono)}
+.lagoon :is(.toolRail,.noteRail) a {text-decoration:none}
+.lagoon :is(.noteRail,.toolRail) [aria-current] {color:var(--moon)}
+.lagoon :is(.mapTop p,.lead,#hook,.banner p) {font-family:var(--serif);font-size:19px}
+.lagoon :is(.colorBy select,select,input[type=search]) {border:var(--fine);background:var(--panel);color:var(--parchment)}
+.lagoon .mapBody,.lagoon .field {border-color:var(--fine-rule)}
+.lagoon .mapStage {background:radial-gradient(ellipse,#342937,#17151e)}
+.lagoon :is(#listen,.reel,.player) {background:#19161f;border-color:var(--fine-rule)}
+@media(max-width:960px){
+  .lagoon #project {width:100%}
+  .lagoon .folio {padding-inline:5%}
+  #project .hero p {max-width:51%}
+  .journal .story {grid-template-columns:1fr;gap:30px}
+  .journal .story article {max-width:34em}
+}
+@media(max-width:760px){
+  .lagoon .masthead {padding:15px 0 10px}
+  .lagoon .folio {font-size:15px;gap:15px;padding-block:12px}
+  #project .hero {--depth:clamp(175px,52vw,275px)}
+  #project .hero .woodland {top:0;height:var(--depth)}
+  .lagoon .woodland:after {background:linear-gradient(0deg,var(--night),transparent 38%)}
+  #project .hero>.wrap {padding:calc(var(--depth) - 14px) 0 29px}
+  #project .hero h1 {font-size:clamp(48px,13.6vw,65px);margin:17px 0 12px}
+  #project .hero p {max-width:27em;font-size:18px}
+  .lagoon .ambience {top:9px;left:auto;bottom:auto;font-size:13px}
+  .lagoon .audition {margin-top:16px;font-size:16px}
+  .tally {padding:18px 1%}
+  .tally strong {font-size:clamp(21px,6vw,30px)}
+  .tally span {letter-spacing:.03em;font-size:9px;max-width:16em;margin:0 auto}
+  .journal .story,.journal #year,.journal .contents {padding:36px 0}
+  .journal .story p,.journal .contents p,.lagoon :is(.mapTop p,.lead,#hook,.banner p) {font-size:17px}
+  .journal .covers {grid-template-columns:1fr;gap:24px}
+  .lagoon .noteRail,.lagoon .toolRail>.wrap {font-size:clamp(13px,3.7vw,16px);gap:4px}
+  .lagoon .noteRail small {display:none}
+  .lagoon .site-nav a {font-size:1.15rem}
+  .lagoon .site-nav {justify-content:space-between}
+  .lagoon .site-nav a::before {width:5px;height:5px}
+  .lagoon .noteRail a {white-space:normal}
+  .lagoon #project .toolRail>.wrap {width:94%}
+}
+@media(max-width:410px){
+  .lagoon .folio {font-size:14px;gap:12px}
+  .lagoon .folio span {display:none}
+}
+.skip-link {position:absolute;top:-6rem;left:1rem;z-index:20;background:var(--paper);color:var(--ink);padding:.5rem}
+.skip-link:focus {top:1rem}
+.lagoon .masthead .site-nav a {display:inline-flex;box-shadow:none;padding-block:.35rem}
+.lagoon .masthead .site-nav a[aria-current] {color:var(--moon)}
+.lagoon .masthead .site-nav {gap:clamp(1rem,3.8vw,4rem)}
+.lagoon .masthead .site-nav a::before {box-sizing:content-box}
+@media(max-width:650px){
+  .lagoon .masthead {row-gap:.45rem}
+  .lagoon .masthead .site-nav {gap:.45rem}
+}
+#mapLabels button::before {box-shadow:none}
+#dawn .dawnChoice:not([hidden]) {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font:18px/1.4 var(--serif);color:var(--mist);margin:18px 0}
+#dawnBird {font:inherit;color:#8ecdfc;background:var(--night);border:0;border-bottom:1px solid currentColor;padding:6px 0;max-width:100%}
+#dawn .dawnListen button {min-width:0}
+#dawn .dawnListen span {overflow-wrap:anywhere}
+@media(max-width:760px){
+  #dawn .dawnListen button {grid-template-columns:1fr;align-content:start}
+  #dawn .dawnListen {align-items:stretch}
+}
+#passage #duetText {margin-bottom:20px}
+#passage .scaleOptions {width:fit-content;margin-bottom:12px}
+#passage #scaleNote {font-weight:500;color:var(--moon)}
+@media(max-width:480px){
+  #passage .scaleOptions button {padding:9px 12px;font-size:14px}
+}
+/* Scrubbing moves the cursor independently of the thousands of SVG segments. */
+.ridgePlot {position:relative;display:block;min-width:0;pointer-events:none}
+.ridgePlot svg {transform:translateZ(0)}
+.ridgeCursor {position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ffffff35;will-change:transform}
+.ridgeCursor i {position:absolute;left:50%;width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
+/* The recording chapters share the journal's cover and the playback dock. */
+.journal .chapters,.journal #dock {
+  --ink:var(--chalk);--muted:var(--mist);--dim:var(--mist);
+  background:var(--night);color:var(--chalk)
+}
+.journal #dock {z-index:8}
+.chapters .chapterIntro {
+  position:relative;isolation:isolate;overflow:hidden;border-block:var(--fine);
+  background:linear-gradient(90deg,#201b26 5%,#201b26cf 32%,transparent 67%);
+}
+.chapterIntro img {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:74% 50%;z-index:-2
+}
+.chapterIntro::before {content:"";position:absolute;inset:0;z-index:-1;background:inherit}
+.chapterIntro .wrap {padding-block:clamp(42px,5vw,68px)}
+.chapterIntro .eyebrow,.chapters #chapterStamp {color:var(--moon)}
+.journal .chapterIntro h2 {font-size:clamp(46px,5.4vw,76px);margin:16px 0}
+.journal .chapterIntro p {max-width:min(47%,405px);color:var(--parchment);font:20px/1.44 var(--serif)}
+.chapters .section,.journal #patterns {padding-block:52px}
+.journal .chapters .section h2 {font-size:clamp(38px,4vw,58px)}
+.chapters .section h3,.chapters .tapeTitle h3 {font-size:clamp(28px,3vw,40px)}
+.chapters .section .lead {color:var(--mist);margin-bottom:30px}
+.journal #listening {padding-top:44px}
+.chapters .chapterNotes {padding-bottom:42px}
+.chapterNotes details {border-top:var(--fine)}
+.chapterNotes a {text-decoration:underline}
+.chapters .section,.chapters #listening {scroll-margin-top:12px}
+.journal .mapCall {margin-top:0}
+.journal .contents {padding-block:48px}
+.journal #year details,.journal #year summary {color:var(--mist)}
+.journal #year summary {color:var(--moon)}
+.journal #year details {border-color:var(--line)}
+.journal #stories .player {color:var(--chalk)}
+.journal #stories #stamp {color:var(--mist)}
+@media(max-width:760px){
+  .chapterIntro img {height:clamp(155px,42vw,240px);object-position:80% center}
+  .chapters .chapterIntro {background:linear-gradient(transparent calc(clamp(155px,42vw,240px) - 55px),var(--night) clamp(155px,42vw,240px))}
+  .chapterIntro .wrap {padding-block:clamp(155px,42vw,240px) 32px}
+  .journal .chapterIntro h2 {font-size:clamp(37px,9vw,55px);margin-block:12px}
+  .journal .chapterIntro p {font-size:18px;max-width:26em}
+  .chapters .section,.journal #patterns {padding-block:36px}
+  .journal .contents {padding-block:30px}
+  .journal #listening {padding-top:30px}
+}
+
+/* Keep location and keyboard focus visible across the two views. */
+.lagoon #project :focus-visible {outline:2px solid currentColor;outline-offset:4px}
+.lagoon .folio a[aria-current=page] {text-underline-offset:6px;text-decoration:underline;text-decoration-thickness:1px}
+#atlas .indexKey .catalog[hidden] {display:none}
+.lagoon .hero p,.journal .chapterIntro p {text-wrap:pretty}
+.lagoon .tally strong {min-height:1em}
+@media (pointer:coarse){
+  .lagoon .folio a,.lagoon .toolRail a {min-height:44px;display:inline-flex;align-items:center;gap:4px}
+  .lagoon .folio {padding-block:5px}
+}
+
+/* Keep the opening recording beside the hero, with an optional frequency view. */
+.journal #stories {padding:12px 0 16px;color:var(--moon);border:0}
+.journal #stories summary {cursor:pointer;font:17px/1.4 var(--serif)}
+.journal #stories .player {max-width:760px;margin:16px auto}
+.journal #stories p {color:var(--mist);margin:12px auto;max-width:760px}
+.journal #coverageNote {color:var(--mist);font:16px/1.45 var(--serif);max-width:64ch;margin:12px 0}
+.journal .yearKey {flex-wrap:wrap;row-gap:6px}
+.journal .yearKey .partialKey:before {content:"";display:inline-block;width:9px;height:10px;background:#edbb7685;margin-right:6px}
+.journal #summer {border-block:var(--fine);padding:20px 0;margin:22px 0}
+.journal #summer h3 {font:500 30px/1.1 var(--serif);margin:0}
+.journal #summer p {max-width:62ch;margin:10px 0}
+.journal #summer button {font:17px/1.3 var(--serif);color:var(--moon);text-decoration:underline;text-underline-offset:4px;margin-right:18px;padding:10px 0}
+.journal #summer button:hover {color:var(--parchment)}
+.journal #listening {padding-top:16px}
+.journal .chapters .section {padding-block:36px}
+.journal #day .tapeTitle {justify-content:flex-start;margin:0 0 12px}
+.journal #conditions .reason {margin:22px 0}
+.journal #methods details {padding:10px 0}
+.journal #methods a {text-decoration:underline}
+.journal #flight {padding-top:22px}
+.journal #season {margin-bottom:20px}
+.journal #updated:empty {display:none}
+@media(max-width:640px){
+  .journal .chapters .section {padding-block:24px}
+  .journal #summer button {display:block;min-height:44px}
+}
+.journal #project #stories {background:var(--night);width:100%;max-width:none;padding-inline:6%}
+.journal #stories summary,.journal #stories>p {color:var(--parchment)}
+.journal #stories .player {border:var(--fine)}
+.journal .yearKey span:nth-child(4):before {height:12px;border:0;background:repeating-linear-gradient(-45deg,#adcac84a 0 1px,transparent 1px 5px)}
+.journal .yearKey span:first-child {flex-basis:100%}
+.journal #passage {margin:26px 0}
+.journal #dailyMigration {margin-top:24px}
+.journal .chapters .lead {margin-block:10px 16px}
+.journal #patterns .ridge,.journal #patterns .ridge svg {height:48px}
+.journal #patterns .ridgeOptions {margin-bottom:12px}
+.journal #patterns #summary {min-height:0}
+.journal .chapters .chapterIntro .wrap {padding-bottom:24px}
+.journal #project #year {padding-block:28px}
+.journal #year .yearDetail {min-height:0}
+.journal #year #summer {margin:12px 0;padding:14px 0}
+.journal #year #summer p {margin:6px 0}
+.journal #year #voices {margin-block:16px}
+.journal .chapters .profiles article {padding-top:14px}
+.journal .chapters .profiles .cue {margin:10px 0}
+.journal .chapters .profiles p {line-height:1.4}
+.journal .chapters .profiles article+article {margin-top:0}
+.journal #changes .shiftRow {padding-block:12px}
+@media(max-width:760px){
+  .journal .chapters .profiles article+article {margin-top:22px}
+  .journal #year #voices {display:flex;flex-wrap:nowrap;overflow:auto;padding:4px 0 10px}
+  .journal #year #voices button {flex:none}
+  .journal #project .chapters .section {padding-block:20px}
+  .journal #patterns .ridge,.journal #patterns .ridge svg {height:44px}
+  .journal .chapters .chapterIntro .wrap {padding-bottom:14px}
+  .journal #project #year .yearDetail {gap:6px;padding-block:12px}
+  .journal #year .yearKey {column-gap:12px}
+  .journal #project .contents {padding-block:18px}
+}
+
+.sourceCredit {font-size:15px;padding:16px 0}.sourceCredit a{text-decoration:underline}
